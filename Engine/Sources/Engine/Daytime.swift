@@ -19,14 +19,14 @@ public enum Daytime {
     public static let eveningSeconds = 4 * 3600
     public static let eveningMin = 8
 
-    public enum StillKind: String, Sendable {
+    public enum StillKind: String, Sendable, Codable {
         case flagAndSteps = "flag_and_steps"
         case flag
         case stepsProxy = "steps_proxy"
         case none
     }
 
-    public enum Status: String, Sendable {
+    public enum Status: String, Sendable, Codable {
         case noData = "no_data"
         case calibrating
         case partial

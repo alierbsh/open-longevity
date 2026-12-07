@@ -12,7 +12,7 @@ public enum Healthspan {
     public static let minInputs = 4
     public static let historyWiden: [(days: Int, years: Double)] = [(30, 0.8), (60, 0.6), (90, 0.4), (120, 0.25), (180, 0)]
 
-    public enum Input: String, CaseIterable, Sendable {
+    public enum Input: String, CaseIterable, Sendable, Codable, CodingKeyRepresentable {
         case steps, activity, strength, sleep, regularity, rhr, vo2
     }
 
@@ -28,7 +28,7 @@ public enum Healthspan {
         }
     }
 
-    public enum State: String, Sendable {
+    public enum State: String, Sendable, Codable {
         case calibrating
         case noNumber = "no_number"
         case partial
@@ -36,7 +36,7 @@ public enum Healthspan {
         case full
     }
 
-    public struct Assessment: Sendable {
+    public struct Assessment: Sendable, Codable {
         public let state: State
         public let value: Double?
         public let low: Double?

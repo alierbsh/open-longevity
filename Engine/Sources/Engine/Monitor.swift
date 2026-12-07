@@ -12,7 +12,7 @@ public enum Monitor {
     /// Drift (in spreads of the earlier period) from which a vital is described as drifting.
     public static let driftZ = 1.0
 
-    public enum Vital: String, CaseIterable, Sendable {
+    public enum Vital: String, CaseIterable, Sendable, Codable {
         case sleepHR, resp, wtemp, spo2, hrv, dayRHR
 
         /// +1 when higher is worse, -1 when lower is worse.
@@ -24,7 +24,7 @@ public enum Monitor {
         }
     }
 
-    public enum Status: String, Sendable {
+    public enum Status: String, Sendable, Codable {
         case noData = "no_data"
         case partial
         case full

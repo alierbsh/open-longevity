@@ -14,20 +14,20 @@ public enum Recovery {
     public static let baselineWindow = 28
     public static let zClip = 4.0
 
-    public enum Input: String, CaseIterable, Sendable {
+    public enum Input: String, CaseIterable, Sendable, Codable, CodingKeyRepresentable {
         case sleepHR, resp, wtemp, hrv
 
         var sign: Double { self == .hrv ? 1 : -1 }
     }
 
-    public enum InputState: String, Sendable {
+    public enum InputState: String, Sendable, Codable {
         case noData = "no_data"
         case noBaseline = "no_baseline"
         case calibrating
         case ready
     }
 
-    public enum Status: String, Sendable {
+    public enum Status: String, Sendable, Codable {
         case noData = "no_data"
         case calibrating
         case partial

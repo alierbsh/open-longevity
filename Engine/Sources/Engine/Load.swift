@@ -39,7 +39,7 @@ public enum Load {
         }
     }
 
-    public enum Status: String, Sendable {
+    public enum Status: String, Sendable, Codable {
         case noData = "no_data"
         case calibrating
         case full

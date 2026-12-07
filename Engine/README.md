@@ -9,6 +9,7 @@ p.sleep[d].sri14             // Sleep Regularity Index, last 14 days
 p.daytime.load[d].label      // the last 7 days against the habitual band: -1, 0 or +1
 p.monitor[d].flag            // two or more vitals out of range in their bad direction
 p.healthspan(on: d)          // years, with an interval and the inputs it rests on
+p.snapshot(on: d)            // everything above for one day, Codable (widgets and watch read it)
 ```
 
 Times are local wall-clock seconds (as if local time were UTC); day 0 starts at local midnight of `firstDay`.
@@ -28,6 +29,7 @@ Times are local wall-clock seconds (as if local time were UTC); day 0 starts at 
 | `Monitor.swift` | Six nightly vitals against their ranges; flag and slow drift. |
 | `Healthspan.swift`, `HealthspanDaily.swift` | Daily inputs, the windowed reading with its interval, the 30-against-180-day direction. |
 | `Pipeline.swift` | All of the above in one pass. |
+| `Snapshot.swift` | One day as the screens, widgets and watch read it: a Codable card per module, no raw samples. |
 
 `SyntheticHealth` (a second library in the package) generates a synthetic person: seeded, deterministic streams with switches for the defects Health really shows (two sources, no motion flag, clock change, sparse HRV, unstaged sleep, missing streams) and illness days. It feeds demo mode and the end-to-end tests.
 
