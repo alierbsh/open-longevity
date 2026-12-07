@@ -24,6 +24,27 @@ public struct Ledger: Sendable, Codable {
         public var anchor: Double?
         public var part: Daytime.Part
         public var inputs: Healthspan.DailyInputs
+        /// Highest heart rate of each workout that started this day (for the maximum heart rate).
+        public var peaks: [Double]
+    }
+
+    /// What the data has shown so far: the globals follow it, from the day it shows up on.
+    public struct Seen: Sendable, Codable, Equatable {
+        public var heartRate = false
+        public var motionFlag = false
+        public var steps = false
+        public var workouts = false
+        public var nights = false
+        /// A main-night day carried Health's resting heart rate.
+        public var nightRHR = false
+    }
+
+    /// What `advance` found about the label boundary.
+    public enum Boundary: Sendable, Equatable {
+        case kept
+        /// The sleep schedule moved by more than an hour: build a new ledger with this boundary from
+        /// the whole history (labels of every night change).
+        case rebuild(Double)
     }
 
     /// Days after a changed day whose records use it as context (anchor: 30 days at lag 2;
@@ -37,6 +58,9 @@ public struct Ledger: Sendable, Codable {
     public private(set) var days: [Day?] = []
     /// Episodes labelled before day 0: they can reach into the first day's regularity blocks.
     public private(set) var before: [Nights.Episode] = []
+    public private(set) var seen = Seen()
+    /// The boundary moves further than this before the ledger asks to be rebuilt (hours).
+    public static let boundaryTolerance = 1.0
 
     public init(firstDay: Int, boundary: Double, globals: Daytime.Globals) {
         self.firstDay = firstDay
@@ -47,8 +71,12 @@ public struct Ledger: Sendable, Codable {
     /// Recomputes the records of `range` and of the following days up to `today` that use them as
     /// context, then of any earlier day whose anchor moved (the first days of a history, once the
     /// anchor exists). `raw(lo...hi)` returns the samples of calendar days lo through hi, numbered
-    /// from `firstDay` (lo can be -1: the evening before the first day).
+    /// from `firstDay` (lo can be -1: the evening before the first day; its `days` is not used).
     public mutating func update(_ range: ClosedRange<Int>, today: Int, female: Bool, raw: (ClosedRange<Int>) -> RawData) {
+        update(range, today: today, female: female, follow: false, raw: raw)
+    }
+
+    mutating func update(_ range: ClosedRange<Int>, today: Int, female: Bool, follow: Bool, raw: (ClosedRange<Int>) -> RawData) {
         if nights.count < today + 1 {
             nights += [Night?](repeating: nil, count: today + 1 - nights.count)
             days += [Day?](repeating: nil, count: today + 1 - days.count)
@@ -56,7 +84,7 @@ public struct Ledger: Sendable, Codable {
         var lo = max(range.lowerBound, 0)
         let hi = min(max(range.upperBound, lo) + Self.contextDays, today)
         while true {
-            compute(lo...hi, today: today, female: female, raw: raw)
+            compute(lo...hi, today: today, female: female, follow: follow, raw: raw)
             let a = anchors()
             guard let stale = (0..<lo).first(where: { days[$0] != nil && days[$0]!.anchor != a[$0] }) else { break }
             lo = stale
@@ -68,11 +96,27 @@ public struct Ledger: Sendable, Codable {
                        sedCount: days.map { $0?.rest.sedCount }, hrMean: nights.map { $0?.summary?.hrMean })
     }
 
-    private mutating func compute(_ range: ClosedRange<Int>, today: Int, female: Bool, raw: (ClosedRange<Int>) -> RawData) {
-        let r = raw((range.lowerBound - 1)...(range.upperBound + 1))
-        precondition(r.firstDay == firstDay && r.days == today + 1, "raw data must be numbered like the ledger")
+    private mutating func compute(_ range: ClosedRange<Int>, today: Int, female: Bool, follow: Bool,
+                                  raw: (ClosedRange<Int>) -> RawData) {
+        var r = raw((range.lowerBound - 1)...(range.upperBound + 1))
+        precondition(r.firstDay == firstDay, "raw data must be numbered from the ledger's first day")
+        r.days = today + 1
         let n = Nights.build(r, boundary: boundary)
         let nt = Summaries.nights(r, n), dt = Summaries.days(r, n)
+        if follow {
+            seen.heartRate = seen.heartRate || !r.heartRate.isEmpty
+            seen.motionFlag = seen.motionFlag || r.heartRate.contains { $0.motion == 1 }
+            seen.steps = seen.steps || !r.intradaySteps.isEmpty
+            seen.workouts = seen.workouts || !r.workouts.isEmpty
+            seen.nights = seen.nights || range.contains { n.main[$0] != nil }
+            seen.nightRHR = seen.nightRHR || range.contains { dt[$0]?.rhrApple != nil }
+            globals.hasFlag = seen.motionFlag
+            globals.hasSteps = seen.steps && seen.heartRate
+            globals.anyHeartRate = seen.heartRate
+            globals.anyWorkouts = seen.workouts
+            globals.noNights = !seen.nights
+            globals.calendarRHR = !seen.nightRHR
+        }
         for d in range {
             nights[d] = Night(main: n.main[d], tst24: n.tst24[d], nExtra: n.nExtra[d],
                               extra: n.extra.filter { $0.label == d }, summary: nt[d])
@@ -84,7 +128,8 @@ public struct Ledger: Sendable, Codable {
         for d in range {
             let old = days[d]
             days[d] = Day(summary: dt[d], rest: rests[d]!, anchor: old?.anchor, part: old?.part ?? Self.emptyPart,
-                          inputs: old?.inputs ?? Self.emptyInputs)
+                          inputs: old?.inputs ?? Self.emptyInputs,
+                          peaks: r.workouts.filter { r.day(of: $0.start) == d }.compactMap(\.hrMax))
         }
         let anchor = anchors()
         let parts = Daytime.parts(r, samples: s, nights: n, globals: globals, anchor: anchor, history: days.map { $0?.part },
@@ -105,6 +150,63 @@ public struct Ledger: Sendable, Codable {
                                         squaredResidual: nil, stripEpisodes: nil, evening: nil)
     static let emptyInputs = Healthspan.DailyInputs(steps: nil, mpa: nil, vpa: nil, strength: nil, sleepHours: nil, onsetSD7: nil,
                                                     rhr: nil, vo2: nil, kg: nil, valid: false)
+}
+
+extension Ledger {
+    /// A new ledger for the app. The label boundary comes from the whole sleep history (cheap to
+    /// read); everything else starts from the formula and follows the data as it arrives.
+    public init(firstDay: Int, sleep: [RawData.Segment], age: Double) {
+        var r = RawData(firstDay: firstDay, days: 1)
+        r.sleep = sleep
+        self.init(firstDay: firstDay, boundary: Nights.build(r).boundary, globals: Daytime.Globals(
+            hrMax: Load.maxHeartRateTanaka(age: age), hrMaxObserved: false, hasFlag: false, hasSteps: false,
+            gridOrigin: firstDay, tercileEdges: nil, banMedian: nil, noNights: true, calendarRHR: true,
+            anyHeartRate: false, anyWorkouts: false))
+    }
+
+    /// The app's step: fills every day from the first unfilled one to `today` (yesterday is always
+    /// redone: its evening and the night after were not known yet). Before each day the globals
+    /// follow what the data has shown so far; the past keeps what it was computed with.
+    @discardableResult
+    public mutating func advance(to today: Int, age: Double, female: Bool, raw: (ClosedRange<Int>) -> RawData) -> Boundary {
+        let from = days.lastIndex { $0 != nil }.map { Swift.min($0 + 1, today) } ?? 0
+        guard from <= today else { return .kept }
+        for d in from...today {
+            update(Swift.max(d - 1, 0)...d, today: d, female: female, follow: true, raw: raw)
+            refresh(age: age)
+        }
+        let b = sleepBoundary()
+        let gap = abs(Stats.mod(b - boundary + 12, 24) - 12)
+        return gap > Self.boundaryTolerance ? .rebuild(b) : .kept
+    }
+
+    /// Maximum heart rate and workout thirds from every workout so far.
+    mutating func refresh(age: Double) {
+        let m = Load.maxHeartRate(formula: Load.maxHeartRateTanaka(age: age), sessionPeaks: days.flatMap { $0?.peaks ?? [] })
+        globals.hrMax = m.value
+        globals.hrMaxObserved = m.observed
+        (globals.tercileEdges, globals.banMedian) = Daytime.tercileEdges(days.flatMap { $0?.part.workoutLoads ?? [] })
+    }
+
+    /// The label boundary the stored nights point to now.
+    func sleepBoundary() -> Double {
+        let episodes = (before + nights.flatMap { n in (n?.main.map { [$0] } ?? []) + (n?.extra ?? []) })
+        return Nights.boundary(episodes.map { Nights.Raw(onset: $0.onset, wake: $0.wake, tst: $0.tst, staged: $0.staged, source: $0.source) })
+    }
+
+    /// Saves the ledger; on the phone readable only while it is unlocked (like Health itself).
+    public func save(to url: URL) throws {
+        let data = try JSONEncoder().encode(self)
+        #if os(iOS) || os(watchOS) || os(visionOS)
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        #else
+        try data.write(to: url, options: .atomic)
+        #endif
+    }
+
+    public static func load(from url: URL) throws -> Ledger {
+        try JSONDecoder().decode(Ledger.self, from: Data(contentsOf: url))
+    }
 }
 
 extension RawData {
