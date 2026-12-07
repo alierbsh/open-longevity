@@ -11,7 +11,7 @@ public enum Nights {
     public static let mainMinutes = 180.0
     public static let fallbackBoundary = 15.0
 
-    public struct Episode: Sendable {
+    public struct Episode: Sendable, Codable, Equatable {
         public var onset, wake: Int
         public var tst: Double
         public var span: Double

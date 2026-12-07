@@ -81,12 +81,36 @@ public enum Load {
         return female ? c * 0.86 * exp(1.67 * c) : c * 0.64 * exp(1.92 * c)
     }
 
+    /// One day's load before the band: what the day ledger stores.
+    public struct Parts: Sendable, Codable, Equatable {
+        /// Heart-rate load of the workouts that started this day.
+        public var workouts: Double
+        /// Load of samples outside workouts above the floor.
+        public var outside: Double
+        /// Heart rate was recorded this day.
+        public var covered: Bool
+
+        public init(workouts: Double, outside: Double, covered: Bool) {
+            self.workouts = workouts
+            self.outside = outside
+            self.covered = covered
+        }
+    }
+
     /// `heartRate` sorted by time; `anchor` is the resting value for each calendar day.
     public static func days(firstDay: Int, count: Int, heartRate: [HeartRate], workouts: [Workout],
                             anchor: [Double], hrMax: Double, female: Bool = false) -> [Day] {
+        finish(parts(firstDay: firstDay, count: count, heartRate: heartRate, workouts: workouts, anchor: anchor,
+                     hrMax: hrMax, female: female))
+    }
+
+    /// Load components per calendar day (nil where the day has no anchor or is not in `only`).
+    /// `heartRate` only needs to cover the days asked for and the first sample after them.
+    public static func parts(firstDay: Int, count: Int, heartRate: [HeartRate], workouts: [Workout],
+                             anchor: [Double?], hrMax: Double, female: Bool = false, only: Set<Int>? = nil) -> [Parts?] {
         func day(_ t: Int) -> Int? {
             let d = Stats.floorDiv(t - firstDay, 86_400)
-            return d >= 0 && d < count ? d : nil
+            return d >= 0 && d < count && anchor[d] != nil && (only?.contains(d) ?? true) ? d : nil
         }
         let times = heartRate.map(\.time)
         func lowerBound(_ t: Int, inclusive: Bool) -> Int {
@@ -102,28 +126,31 @@ public enum Load {
             let a = lowerBound(w.start, inclusive: true), b = lowerBound(w.end, inclusive: false)
             if b > a { for i in a..<b { inWorkout[i] = true } }
         }
-
-        var workoutLoad = [Double](repeating: 0, count: count)
-        for w in workouts {
-            guard let d = day(w.start), let avg = w.hrAvg else { continue }
-            let rest = anchor[d]
-            let x = min(max((avg - rest) / (hrMax - rest), 0), 1)
-            workoutLoad[d] += w.minutes * banister(x, female: female)
+        var out = [Parts?](repeating: nil, count: count)
+        for d in 0..<count where anchor[d] != nil && (only?.contains(d) ?? true) {
+            out[d] = Parts(workouts: 0, outside: 0, covered: false)
         }
-
-        var outside = [Double](repeating: 0, count: count)
-        var covered = [Bool](repeating: false, count: count)
+        for w in workouts {
+            guard let d = day(w.start), let avg = w.hrAvg, let rest = anchor[d] else { continue }
+            let x = min(max((avg - rest) / (hrMax - rest), 0), 1)
+            out[d]!.workouts += w.minutes * banister(x, female: female)
+        }
         for (i, s) in heartRate.enumerated() {
-            guard let d = day(s.time) else { continue }
-            covered[d] = true
-            let rest = anchor[d]
+            guard let d = day(s.time), let rest = anchor[d] else { continue }
+            out[d]!.covered = true
             let x = (s.bpm - rest) / (hrMax - rest)
             guard !inWorkout[i], x >= floor else { continue }
             let gap = i + 1 < heartRate.count ? heartRate[i + 1].time - s.time : lastSampleSeconds
-            outside[d] += Double(min(gap, maxGapSeconds)) / 60 * banister(x, female: female)
+            out[d]!.outside += Double(min(gap, maxGapSeconds)) / 60 * banister(x, female: female)
         }
+        return out
+    }
 
-        let load: [Double?] = (0..<count).map { covered[$0] ? workoutLoad[$0] + outside[$0] : nil }
+    /// The trailing week, the habitual band and the label from each day's components.
+    public static func finish(_ parts: [Parts?]) -> [Day] {
+        let count = parts.count
+        let covered = parts.map { $0?.covered ?? false }
+        let load: [Double?] = parts.map { p in p.flatMap { $0.covered ? $0.workouts + $0.outside : nil } }
         let daily = load.map { $0 ?? 0 }
         let week: [Double?] = (0..<count).map { i in i >= 6 ? daily[(i - 6)...i].reduce(0, +) : nil }
         let past: [Double?] = (0..<count).map { i in i >= 7 ? week[i - 7] : nil }
@@ -151,8 +178,8 @@ public enum Load {
                 todayHigh = bands[i - 1].high.map { max($0 - six, 0) }
             }
             let status: Status = !covered[i] ? .noData : (band.n < bandMin ? .calibrating : .full)
-            return Day(load: load[i], workouts: workoutLoad[i], outside: outside[i], week: week[i], bandLow: band.low,
-                       bandMid: band.mid, bandHigh: band.high, bandCount: band.n, label: label,
+            return Day(load: load[i], workouts: parts[i]?.workouts ?? 0, outside: parts[i]?.outside ?? 0, week: week[i],
+                       bandLow: band.low, bandMid: band.mid, bandHigh: band.high, bandCount: band.n, label: label,
                        todayLow: todayLow, todayHigh: todayHigh, status: status)
         }
     }

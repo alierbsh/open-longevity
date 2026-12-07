@@ -6,7 +6,7 @@ public enum Summaries {
     /// Sleeping heart rate: mean after dropping this share at each tail.
     public static let trim = 0.10
 
-    public struct Night: Sendable {
+    public struct Night: Sendable, Codable, Equatable {
         public var hrCount: Int
         public var hrMean: Double?
         public var hrTrim: Double?
@@ -17,7 +17,7 @@ public enum Summaries {
         public var wtemp: Double?
     }
 
-    public struct Day: Sendable {
+    public struct Day: Sendable, Codable, Equatable {
         public var sedP10: Double?
         public var sedCount: Int?
         public var rhrApple: Double?

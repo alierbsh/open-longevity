@@ -236,7 +236,7 @@ public enum Healthspan {
 
     // MARK: window of daily inputs
 
-    public struct DailyInputs: Sendable {
+    public struct DailyInputs: Sendable, Codable, Equatable {
         public var steps, mpa, vpa, strength, sleepHours, onsetSD7, rhr, vo2, kg: Double?
         /// The day had enough heart-rate coverage to count its steps and activity.
         public var valid: Bool

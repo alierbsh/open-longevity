@@ -16,6 +16,25 @@ extension Healthspan {
     /// resting heart rate.
     public static func daily(_ raw: RawData, nights n: Nights.Result, anchor: [Double?], hrMax: Double,
                              dayRHR: [Double?]) -> [DailyInputs] {
+        let core = dailyCore(raw, sleepMinutes: n.main.map { $0?.tst }, anchor: anchor, hrMax: hrMax, dayRHR: dayRHR,
+                             anyWorkouts: !raw.workouts.isEmpty, anyHeartRate: !raw.heartRate.isEmpty)
+        return withOnsetSpread(core.map { $0! }, onsets: n.main.map { $0?.onset }, boundary: n.boundary)
+    }
+
+    /// Sleep-onset spread over the last 7 nights, filled into every day.
+    public static func withOnsetSpread(_ daily: [DailyInputs], onsets: [Int?], boundary: Double) -> [DailyInputs] {
+        let minutes = Sleep.onsetMinutes(onsets, boundaryHour: boundary)
+        let spread = onsets.contains { $0 != nil } ? Sleep.onsetSpread(minutes, days: 7) : [Double?](repeating: nil, count: daily.count)
+        return daily.indices.map { d in
+            var x = daily[d]
+            x.onsetSD7 = d < spread.count ? spread[d] : nil
+            return x
+        }
+    }
+
+    /// Daily inputs without the onset spread for the days in `only` (all when nil); the others are nil.
+    static func dailyCore(_ raw: RawData, sleepMinutes: [Double?], anchor: [Double?], hrMax: Double, dayRHR: [Double?],
+                          anyWorkouts: Bool, anyHeartRate: Bool, only: Set<Int>? = nil) -> [DailyInputs?] {
         let days = raw.days
         let hr = raw.heartRate
         let ts = hr.map(\.time)
@@ -29,7 +48,7 @@ extension Healthspan {
         }
         let valid = hours.map { $0.count >= validHours }
 
-        let hasWorkouts = !raw.workouts.isEmpty
+        let hasWorkouts = anyWorkouts
         var mpa = [Double](repeating: 0, count: days), vigorous = [Double](repeating: 0, count: days)
         var inCount = [Int](repeating: 0, count: days)
         let inWorkout = Summaries.inWorkout(raw)
@@ -59,8 +78,6 @@ extension Healthspan {
             return Double(inCount[d]) / total < 1 ? z : vigorous[d]
         }
 
-        let onsetMinutes = Sleep.onsetMinutes(n.main.map { $0?.onset }, boundaryHour: n.boundary)
-        let spread7 = n.main.contains { $0 != nil } ? Sleep.onsetSpread(onsetMinutes, days: 7) : [Double?](repeating: nil, count: days)
         func byDay(_ values: [RawData.Value], _ reduce: ([Double]) -> Double?) -> [Double?] {
             var g = [[Double]](repeating: [], count: days)
             for s in values where inRange(raw.day(of: s.time)) { g[raw.day(of: s.time)].append(s.value) }
@@ -70,15 +87,16 @@ extension Healthspan {
         let vo2 = byDay(raw.vo2Max) { Stats.mean($0) }
         let kg = byDay(raw.bodyMass) { Stats.median($0) }
 
-        return (0..<days).map { d in
-            DailyInputs(steps: d < raw.dailySteps.count ? raw.dailySteps[d] : nil,
-                        mpa: hasWorkouts && !hr.isEmpty ? mpa[d] : nil,
-                        vpa: hasWorkouts && !hr.isEmpty ? vpa[d] : nil,
-                        strength: hasWorkouts ? strength[d] : nil,
-                        sleepHours: n.main[d].map { $0.tst / 60 },
-                        onsetSD7: spread7[d],
-                        rhr: rhr[d] ?? dayRHR[d],
-                        vo2: vo2[d], kg: kg[d], valid: valid[d])
+        return (0..<days).map { d -> DailyInputs? in
+            guard only?.contains(d) ?? true else { return nil }
+            return DailyInputs(steps: d < raw.dailySteps.count ? raw.dailySteps[d] : nil,
+                               mpa: hasWorkouts && anyHeartRate ? mpa[d] : nil,
+                               vpa: hasWorkouts && anyHeartRate ? vpa[d] : nil,
+                               strength: hasWorkouts ? strength[d] : nil,
+                               sleepHours: sleepMinutes[d].map { $0 / 60 },
+                               onsetSD7: nil,
+                               rhr: rhr[d] ?? dayRHR[d],
+                               vo2: vo2[d], kg: kg[d], valid: valid[d])
         }
     }
 

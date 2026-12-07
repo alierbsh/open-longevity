@@ -30,6 +30,7 @@ Times are local wall-clock seconds (as if local time were UTC); day 0 starts at 
 | `Healthspan.swift`, `HealthspanDaily.swift` | Daily inputs, the windowed reading with its interval, the 30-against-180-day direction. |
 | `Pipeline.swift` | All of the above in one pass. |
 | `Snapshot.swift` | One day as the screens, widgets and watch read it: a Codable card per module, no raw samples. |
+| `Ledger.swift` | The day ledger: each night and day computed once from three days of raw samples and kept (about 1.3 KB a day); every score recomputed from the records in milliseconds. Raw samples are never stored. |
 
 `SyntheticHealth` (a second library in the package) generates a synthetic person: seeded, deterministic streams with switches for the defects Health really shows (two sources, no motion flag, clock change, sparse HRV, unstaged sleep, missing streams) and illness days. It feeds demo mode and the end-to-end tests.
 
@@ -37,4 +38,4 @@ Times are local wall-clock seconds (as if local time were UTC); day 0 starts at 
 
 `swift test` (Swift 5.9 or later; macOS or Linux).
 
-Most tests compare the engine with a reference implementation (Python, not part of this repository) on synthetic data. `Tests/EngineTests/Fixtures/*.json` hold synthetic raw streams and the reference output; values must agree to a relative 1e-9. Six end-to-end profiles cover messy and missing streams: two sleep sources, no motion flag, a clock change, short unstaged sleep, sparse HRV, no sleep at all, 186 days of shifting bedtimes. The Healthspan direction uses its own seeded generator, so it is tested on its properties instead. A last group runs the whole pipeline on `SyntheticHealth` and checks what it finds against what the generator meant: nights, a recovery centred on the person's own range, illness days, data states.
+Most tests compare the engine with a reference implementation (Python, not part of this repository) on synthetic data. `Tests/EngineTests/Fixtures/*.json` hold synthetic raw streams and the reference output; values must agree to a relative 1e-9. Six end-to-end profiles cover messy and missing streams: two sleep sources, no motion flag, a clock change, short unstaged sleep, sparse HRV, no sleep at all, 186 days of shifting bedtimes. The Healthspan direction uses its own seeded generator, so it is tested on its properties instead. The ledger, filled one day at a time, must equal the batch pipeline on all six profiles, also after late data and a save and reload. A last group runs the whole pipeline on `SyntheticHealth` and checks what it finds against what the generator meant: nights, a recovery centred on the person's own range, illness days, data states.
