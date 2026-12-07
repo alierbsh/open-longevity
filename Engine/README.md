@@ -1,0 +1,38 @@
+# Engine
+
+The score engine of Open Longevity: a pure Swift package with no HealthKit, UI or I/O. It takes raw streams (sleep segments, heart rate with motion context, HRV windows, nightly vitals, workouts, steps) and returns per-day results for every module. The HealthKit layer only has to fill `RawData`.
+
+```swift
+let p = Pipeline(raw, age: 30, female: false)
+p.recovery[d].composite      // positive = better than usual
+p.sleep[d].sri14             // Sleep Regularity Index, last 14 days
+p.daytime.load[d].label      // the last 7 days against the habitual band: -1, 0 or +1
+p.monitor[d].flag            // two or more vitals out of range in their bad direction
+p.healthspan(on: d)          // years, with an interval and the inputs it rests on
+```
+
+Times are local wall-clock seconds (as if local time were UTC); day 0 starts at local midnight of `firstDay`.
+
+## Modules
+
+| File | What it does |
+|---|---|
+| `Raw.swift` | The input streams (`RawData`). |
+| `Nights.swift` | Sleep episodes per source, the label boundary, the main sleep of each day, the choice between sources. |
+| `Summaries.swift` | Per night: sleeping heart rate, HRV moved to the night's own heart rate, vitals. Per waking day: still heart rate. |
+| `Baseline.swift` | The personal range: rolling center and spread with data states (no baseline, calibrating, ready). |
+| `Recovery.swift` | Four inputs against their own ranges; reliability-weighted composite. |
+| `Sleep.swift` | Typical sleep and target, balances, regularity, onset spread, continuity, bedtime window. |
+| `Load.swift` | Heart-rate-reserve load and the habitual band. |
+| `Daytime.swift` | Still samples, the resting anchor, daily load, the daytime resting value, the heart-rate strip, evening context. No stress number. |
+| `Monitor.swift` | Six nightly vitals against their ranges; flag and slow drift. |
+| `Healthspan.swift`, `HealthspanDaily.swift` | Daily inputs, the windowed reading with its interval, the 30-against-180-day direction. |
+| `Pipeline.swift` | All of the above in one pass. |
+
+`SyntheticHealth` (a second library in the package) generates a synthetic person: seeded, deterministic streams with switches for the defects Health really shows (two sources, no motion flag, clock change, sparse HRV, unstaged sleep, missing streams) and illness days. It feeds demo mode and the end-to-end tests.
+
+## Tests
+
+`swift test` (Swift 5.9 or later; macOS or Linux).
+
+Most tests compare the engine with a reference implementation (Python, not part of this repository) on synthetic data. `Tests/EngineTests/Fixtures/*.json` hold synthetic raw streams and the reference output; values must agree to a relative 1e-9. Six end-to-end profiles cover messy and missing streams: two sleep sources, no motion flag, a clock change, short unstaged sleep, sparse HRV, no sleep at all, 186 days of shifting bedtimes. The Healthspan direction uses its own seeded generator, so it is tested on its properties instead. A last group runs the whole pipeline on `SyntheticHealth` and checks what it finds against what the generator meant: nights, a recovery centred on the person's own range, illness days, data states.
