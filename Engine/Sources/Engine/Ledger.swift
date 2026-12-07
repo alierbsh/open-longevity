@@ -24,8 +24,8 @@ public struct Ledger: Sendable, Codable {
         public var anchor: Double?
         public var part: Daytime.Part
         public var inputs: Healthspan.DailyInputs
-        /// Highest heart rate of each workout that started this day (for the maximum heart rate).
-        public var peaks: [Double]
+        /// Workouts that started this day (maximum heart rate, Trends).
+        public var workouts: [RawData.WorkoutRecord]
     }
 
     /// What the data has shown so far: the globals follow it, from the day it shows up on.
@@ -129,7 +129,7 @@ public struct Ledger: Sendable, Codable {
             let old = days[d]
             days[d] = Day(summary: dt[d], rest: rests[d]!, anchor: old?.anchor, part: old?.part ?? Self.emptyPart,
                           inputs: old?.inputs ?? Self.emptyInputs,
-                          peaks: r.workouts.filter { r.day(of: $0.start) == d }.compactMap(\.hrMax))
+                          workouts: r.workouts.filter { r.day(of: $0.start) == d })
         }
         let anchor = anchors()
         let parts = Daytime.parts(r, samples: s, nights: n, globals: globals, anchor: anchor, history: days.map { $0?.part },
@@ -182,11 +182,14 @@ extension Ledger {
 
     /// Maximum heart rate and workout thirds from every workout so far.
     mutating func refresh(age: Double) {
-        let m = Load.maxHeartRate(formula: Load.maxHeartRateTanaka(age: age), sessionPeaks: days.flatMap { $0?.peaks ?? [] })
+        let m = Load.maxHeartRate(formula: Load.maxHeartRateTanaka(age: age), sessionPeaks: days.flatMap { $0?.workouts.compactMap(\.hrMax) ?? [] })
         globals.hrMax = m.value
         globals.hrMaxObserved = m.observed
         (globals.tercileEdges, globals.banMedian) = Daytime.tercileEdges(days.flatMap { $0?.part.workoutLoads ?? [] })
     }
+
+    /// Every workout kept in the ledger (for Trends: `Effects.Inputs(pipeline, workouts:firstDay:)`).
+    public var workouts: [RawData.WorkoutRecord] { days.flatMap { $0?.workouts ?? [] } }
 
     /// The label boundary the stored nights point to now.
     func sleepBoundary() -> Double {

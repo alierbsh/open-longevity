@@ -29,6 +29,7 @@ Times are local wall-clock seconds (as if local time were UTC); day 0 starts at 
 | `Monitor.swift` | Six nightly vitals against their ranges; flag and slow drift. |
 | `Healthspan.swift`, `HealthspanDaily.swift` | Daily inputs, the windowed reading with its interval, the 30-against-180-day direction. |
 | `Pipeline.swift` | All of the above in one pass. |
+| `Effects.swift` | Trends: habits Health already records (workout, hard day, late workout, late bedtime, short previous night, many steps, weekend) seen together with the next night. Shown only past a strict filter: 20 nights with and without, an adjusted model, a circular-shift permutation test, Benjamini-Hochberg over all tests, the same direction in both halves. A habit kept on the same weekday every week cannot be told apart from the weekday, and is not shown. |
 | `Snapshot.swift` | One day as the screens, widgets and watch read it: a Codable card per module, no raw samples. |
 | `Ledger.swift` | The day ledger: each night and day computed once from three days of raw samples and kept (about 1.3 KB a day); every score recomputed from the records in milliseconds. Raw samples are never stored. In the app (`advance`), values the whole history decides (maximum heart rate, workout thirds, what counts as still) follow the data from the day it shows up; the past keeps what it was computed with, and a sleep schedule that moves by more than an hour asks for a rebuild. |
 

@@ -47,6 +47,10 @@ public struct SyntheticHealth: Sendable {
         public var strengthPerWeek = 4, walksPerWeek = 3, runsPerWeek = 1
         public var strengthMinutes = 60
         public var vo2Max = 45.0
+        /// Night heart rate after a run day (bpm): the one habit effect built into the model.
+        public var hardDayNightHR = 1.5
+        /// Workouts on fixed weekdays; when false, each day draws them at the same weekly rates.
+        public var regularWeek = true
         public init() {}
     }
 
@@ -90,7 +94,7 @@ public struct SyntheticHealth: Sendable {
             let onset = day - 86_400 + (onsetMean + g.normal(0, 25)) * 60
             let dur = min(max(g.normal(445, 40), 300), 560)
             let wake = onset + dur * 60
-            let nightHR = restHR - 4 + ar + (sick ? 6 : 0) + (prevHard ? 1.5 : 0)
+            let nightHR = restHR - 4 + ar + (sick ? 6 : 0) + (prevHard ? person.hardDayNightHR : 0)
             let ln = 3.9 - 0.054 * (nightHR - (restHR - 4)) + g.normal(0, 0.12) - (sick ? 0.35 : 0)
             if df.contains(.noSleep) {
                 truth.append(Truth(onset: nil, minutesAsleep: nil, sick: sick))
@@ -159,11 +163,15 @@ public struct SyntheticHealth: Sendable {
             var plan: [(activity: String, minutes: Int, share: Double)] = []
             let dow = i % 7
             if !df.contains(.noWorkouts) {
-                if [0, 1, 3, 4].prefix(person.strengthPerWeek).contains(dow) {
-                    plan.append(("TraditionalStrengthTraining", person.strengthMinutes, 0.30))
-                }
-                if [0, 2, 5].prefix(person.walksPerWeek).contains(dow) { plan.append(("Walking", 40, 0.38)) }
-                if [6].prefix(person.runsPerWeek).contains(dow) { plan.append(("Running", 30, 0.72)) }
+                let strength = person.regularWeek ? [0, 1, 3, 4].prefix(person.strengthPerWeek).contains(dow)
+                    : g.uniform() < Double(person.strengthPerWeek) / 7
+                let walk = person.regularWeek ? [0, 2, 5].prefix(person.walksPerWeek).contains(dow)
+                    : g.uniform() < Double(person.walksPerWeek) / 7
+                let run = person.regularWeek ? [6].prefix(person.runsPerWeek).contains(dow)
+                    : g.uniform() < Double(person.runsPerWeek) / 7
+                if strength { plan.append(("TraditionalStrengthTraining", person.strengthMinutes, 0.30)) }
+                if walk { plan.append(("Walking", 40, 0.38)) }
+                if run { plan.append(("Running", 30, 0.72)) }
             }
             prevHard = false
             for (j, w) in plan.enumerated() {

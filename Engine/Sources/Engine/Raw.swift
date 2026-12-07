@@ -48,7 +48,7 @@ public struct RawData: Sendable {
         }
     }
 
-    public struct WorkoutRecord: Sendable {
+    public struct WorkoutRecord: Sendable, Codable, Equatable {
         public var activity: String
         public var start, end: Int
         public var minutes, hrAvg, hrMax: Double?
