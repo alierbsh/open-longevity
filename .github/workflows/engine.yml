@@ -1,0 +1,17 @@
+name: Engine
+
+on:
+  push:
+    paths: ["Engine/**", ".github/workflows/engine.yml"]
+  pull_request:
+    paths: ["Engine/**", ".github/workflows/engine.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        working-directory: Engine
+        run: swift test
