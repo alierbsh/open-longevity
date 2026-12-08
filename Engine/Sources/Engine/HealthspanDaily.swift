@@ -140,6 +140,8 @@ extension Healthspan {
         public let kgDefault: Bool
         /// The published curves start at 40: below that the reading is extrapolated.
         public let ageExtrapolated: Bool
+        /// The window's inputs the reading rests on (nil while calibrating).
+        public let inputs: Inputs?
     }
 
     /// The reading on day `end`: window of up to 180 days, interval widened while history is short.
@@ -148,14 +150,14 @@ extension Healthspan {
         guard historyRule(days: history) != nil else {
             let calibrating = Assessment(state: .calibrating, value: nil, low: nil, high: nil, contributions: [:], missing: [], early: false)
             return Reading(assessment: calibrating, historyDays: history, windowDays: nil, direction: nil, kgDefault: false,
-                           ageExtrapolated: age < 40)
+                           ageExtrapolated: age < 40, inputs: nil)
         }
         let w = min(windowDays, history)
         let inputs = window(daily, end: end, window: w, female: female)
         let a = assess(inputs, age: age, female: female, historyDays: history)
         let d = direction && history >= directionHistory ? Self.direction(daily, end: end, age: age, female: female) : nil
         return Reading(assessment: a, historyDays: history, windowDays: w, direction: d, kgDefault: inputs.kgDefault,
-                       ageExtrapolated: age < 40)
+                       ageExtrapolated: age < 40, inputs: inputs)
     }
 
     /// 30 days against 180, on this day and a week earlier: both differences must exceed twice the standard

@@ -68,7 +68,8 @@ final class TodayTests: XCTestCase {
             monitor: .init(state: .full, vitals: 6, out: 0, flag: false, changing: [.resp], drift: [.resp: 1.2], outside: []),
             healthspan: Healthspan.Reading(assessment: .init(state: .calibrating, value: nil, low: nil, high: nil, contributions: [:],
                                                              missing: [], early: false),
-                                           historyDays: 20, windowDays: nil, direction: nil, kgDefault: false, ageExtrapolated: true))
+                                           historyDays: 20, windowDays: nil, direction: nil, kgDefault: false, ageExtrapolated: true,
+                                           inputs: nil))
     }
 
     static let firstDay = 1_767_571_200    // 5 January 2026: day 336 is Monday 7 December
@@ -146,5 +147,85 @@ final class TodayTests: XCTestCase {
         let t = Today(p.snapshot(on: 40, direction: false), firstDay: person.raw.firstDay, .tr)
         XCTAssertEqual(t.recovery.state, .full)
         XCTAssertEqual(t.recovery.chips.filter { $0.usual != nil }.count, 4)
+    }
+}
+
+final class LongTermAndTrendsTests: XCTestCase {
+    static func reading(ageExtrapolated: Bool = true) -> Healthspan.Reading {
+        let contributions: [Healthspan.Input: Double] = [.steps: -0.6, .activity: -0.3, .strength: -0.1, .sleep: 0, .regularity: 0.2,
+                                                         .rhr: -0.1, .vo2: 0.1]
+        return Healthspan.Reading(
+            assessment: .init(state: .full, value: -0.8, low: -1.6, high: -0.5, contributions: contributions, missing: [], early: false),
+            historyDays: 200, windowDays: 180, direction: .init(trend: .better, difference: -0.2, input: .regularity), kgDefault: false,
+            ageExtrapolated: ageExtrapolated,
+            inputs: .init(steps: 10_520, mpa: 158, vpa: 26, strength: 290, sleepHours: 445.0 / 60, onsetSD: 64, rhr: 61, vo2: 49, kg: 80,
+                          kgDefault: false))
+    }
+
+    func testHealthspanPage() {
+        let tr = HealthspanPage(Self.reading(), age: 30, female: false, .tr)
+        let en = HealthspanPage(Self.reading(), age: 30, female: false, .en)
+        XCTAssertEqual(tr.sentence, "Son 180 gün, önerilere uyan birine göre yaklaşık 0,8 yıl lehine (aralık 0,5–1,6).")
+        XCTAssertEqual(en.sentence, "Over the last 180 days, about 0.8 years in your favor compared with someone meeting the guidelines (range 0.5–1.6).")
+        XCTAssertEqual(tr.value, "0,8")
+        XCTAssertEqual(tr.label, "yıl lehine")
+        XCTAssertEqual(en.label, "years in your favor")
+        XCTAssertEqual(tr.range, "aralık 0,5 – 1,6 yıl")
+        XCTAssertEqual(en.range, "range 0.5 – 1.6 years")
+        XCTAssertEqual(tr.status, "Tam · 180 günün 180’i · 7 girdinin 7’si · haftalık güncellenir. 40 yaşın altında “sağlık yaşı” yerine bu karşılaştırma gösterilir.")
+        XCTAssertEqual(en.status, "Complete · 180 of 180 days · 7 of 7 inputs · updated weekly. Under 40, this comparison is shown instead of a “health age”.")
+        XCTAssertEqual(tr.direction, "Lehine kayıyor · son 4 hafta · en çok düzen")
+        XCTAssertEqual(en.direction, "Moving in your favor · last 4 weeks · mostly regularity")
+        XCTAssertEqual(tr.contributions.map(\.text), ["0,6 yıl lehine", "0,3 yıl lehine", "0,1 yıl lehine", "0,0 yıl", "0,2 yıl aleyhine",
+                                                      "0,1 yıl lehine", "0,1 yıl aleyhine"])
+        XCTAssertEqual(en.contributions.first?.text, "0.6 yrs in favor")
+        let e = Format.number(Healthspan.expectedVO2(age: 30, female: false, kg: 80), .tr)
+        XCTAssertEqual(tr.contributions.map(\.definition), ["günde ort. 10.500 adım", "antrenmanda haftada 160 dk orta, 25 dk yüksek",
+                                                            "haftada 290 dk", "7 sa 25 dk; 7 saatin üstünde ek kazanç yok",
+                                                            "dalış saatin haftada 65 dk oynuyor", "dinlenme 61 atım/dk",
+                                                            "49; yaşına ve kilona göre beklenen \(e)"])
+        XCTAssertEqual(en.contributions.map(\.definition), ["avg 10,500 steps a day", "160 min moderate, 25 min vigorous a week in workouts",
+                                                            "290 min a week", "7 h 25 min; no extra gain above 7 hours",
+                                                            "your sleep onset swings 65 min a week", "resting 61 bpm",
+                                                            "49; \(e) expected for your age and weight"])
+    }
+
+    func testHealthspanStates() {
+        let calibrating = Healthspan.Reading(assessment: .init(state: .calibrating, value: nil, low: nil, high: nil, contributions: [:],
+                                                               missing: [], early: false),
+                                             historyDays: 12, windowDays: nil, direction: nil, kgDefault: false, ageExtrapolated: true, inputs: nil)
+        XCTAssertEqual(HealthspanPage(calibrating, age: 30, female: false, .tr).status, "Kalibre oluyor · 30 günün 12’si")
+        XCTAssertEqual(HealthspanPage(calibrating, age: 30, female: false, .en).sentence, "A first estimate needs 30 days; 12 of 30 so far.")
+        XCTAssertNil(HealthspanPage(calibrating, age: 30, female: false, .tr).value)
+    }
+
+    func testTrendsWords() {
+        let found = Effects.Result(outcome: .sleepHR, habit: .hardDay, yes: 137, no: 220, naive: -0.45, adjusted: -0.4, modelNights: 330,
+                                   p: 0.004, q: 0.05, firstHalf: -0.3, secondHalf: -0.5, noise: 0.2, shown: true)
+        let thin = Effects.Result(outcome: .recovery, habit: .lateBed, yes: 8, no: 280, naive: 0.1, adjusted: 0.1, modelNights: 270,
+                                  p: 0.5, q: 0.9, firstHalf: 0.1, secondHalf: -0.1, noise: 0.3, shown: false)
+        let tr = TrendsPage([found, thin], .tr), en = TrendsPage([found, thin], .en)
+        XCTAssertEqual(tr.habits.first { $0.habit == .hardDay }?.findings, ["Ağır günlerin ardından gece nabzın alışılmışının biraz üstünde (137 gece)."])
+        XCTAssertEqual(en.habits.first { $0.habit == .hardDay }?.findings, ["After hard days your sleeping heart rate runs a little above usual (137 nights)."])
+        XCTAssertEqual(tr.habits.first { $0.habit == .lateBed }?.pending, "henüz belli değil: 12 gece daha")
+        XCTAssertEqual(en.habits.first { $0.habit == .lateBed }?.pending, "not clear yet: 12 more nights")
+        XCTAssertEqual(tr.note, "Bu bir birliktelik; neden olduğunu göstermez.")
+    }
+
+    /// A year of a synthetic person: the long-term page and the built-in habit effect read in both languages.
+    func testAYearOfASyntheticPerson() {
+        var person = SyntheticHealth.Person()
+        person.regularWeek = false
+        let s = SyntheticHealth(days: 365, seed: 31, person: person)
+        let p = Pipeline(s.raw, age: 30, female: false)
+        for lang in Language.allCases {
+            let page = HealthspanPage(p.healthspan(on: 364), age: 30, female: false, lang)
+            XCTAssertEqual(page.state, .full)
+            XCTAssertNotNil(page.value)
+            XCTAssertTrue(page.contributions.allSatisfy { $0.definition != nil })
+        }
+        let results = Effects.compute(Effects.Inputs(p, workouts: s.raw.workouts, firstDay: s.raw.firstDay), end: 364, shifts: 200)
+        let trends = TrendsPage(results, .en)
+        XCTAssertTrue(trends.habits.first { $0.habit == .hardDay }!.findings.contains { $0.hasPrefix("After hard days your sleeping heart rate runs") })
     }
 }

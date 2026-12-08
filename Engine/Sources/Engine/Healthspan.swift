@@ -16,7 +16,7 @@ public enum Healthspan {
         case steps, activity, strength, sleep, regularity, rhr, vo2
     }
 
-    public struct Inputs: Sendable {
+    public struct Inputs: Sendable, Codable, Equatable {
         public var steps, mpa, vpa, strength, sleepHours, onsetSD, rhr, vo2: Double?
         public var kg: Double
         public var kgDefault: Bool
