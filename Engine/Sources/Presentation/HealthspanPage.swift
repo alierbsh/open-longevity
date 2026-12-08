@@ -15,6 +15,10 @@ public struct HealthspanPage: Sendable, Codable {
     }
 
     public let state: Healthspan.State
+    public let title: String
+    /// "Last 180 days · vs. someone meeting the guidelines".
+    public let heading: String
+    /// The whole reading in one sentence, for VoiceOver and sharing.
     public let sentence: String
     /// The hero number, years in favour or against ("0,8").
     public let value: String?
@@ -22,8 +26,12 @@ public struct HealthspanPage: Sendable, Codable {
     public let range: String?
     /// State of the estimate: complete, early, missing inputs, how much history it rests on.
     public let status: String
+    public let contributionsTitle: String
     public let contributions: [Contribution]
+    /// "Moving in your favor", with "last 4 weeks · mostly regularity" under it.
     public let direction: String?
+    public let directionDetail: String?
+    public let footnote: String
 
     static let order: [Healthspan.Input] = [.steps, .activity, .strength, .sleep, .regularity, .rhr, .vo2]
 
@@ -33,11 +41,18 @@ public struct HealthspanPage: Sendable, Codable {
         state = a.state
         let inputsCount = Healthspan.Input.allCases.count, present = inputsCount - a.missing.count
         let days = min(r.historyDays, Healthspan.windowDays)
+        title = tr ? "Uzun vade" : "Healthspan"
+        heading = tr ? "Son \(r.windowDays ?? Healthspan.windowDays) gün · önerilere uyan birine göre"
+                     : "Last \(r.windowDays ?? Healthspan.windowDays) days · vs. someone meeting the guidelines"
+        contributionsTitle = tr ? "Katkılar" : "Contributions"
+        footnote = tr ? "Yalnızca birden çok çalışmanın aynı yönü gösterdiği girdiler. Gözlemsel tahmin; bir söz değil."
+                      : "Only inputs where several studies point the same way. An observational estimate, not a promise."
         contributions = Self.order.map { Self.contribution($0, a, r.inputs, age: age, female: female, lang) }
         direction = r.direction.map { d in
-            let moving = d.trend == .better ? (tr ? "Lehine kayıyor" : "Moving in your favor") : (tr ? "Aleyhine kayıyor" : "Moving against you")
-            guard let i = d.input else { return moving }
-            return moving + (tr ? " · son 4 hafta · en çok \(Self.lower(i, lang))" : " · last 4 weeks · mostly \(Self.lower(i, lang))")
+            d.trend == .better ? (tr ? "Lehine kayıyor" : "Moving in your favor") : (tr ? "Aleyhine kayıyor" : "Moving against you")
+        }
+        directionDetail = r.direction?.input.map { i in
+            tr ? "son 4 hafta · en çok \(Self.lower(i, lang))" : "last 4 weeks · mostly \(Self.lower(i, lang))"
         }
         switch a.state {
         case .calibrating:
@@ -152,13 +167,11 @@ public struct HealthspanPage: Sendable, Codable {
             case .strength:
                 definition = x.strength.map { s in
                     let v = Format.number(rounded(s, to: 5), lang)
-                    return tr ? "haftada \(v) dk" : "\(v) min a week"
+                    return tr ? "haftada \(v) dk; 40 dakikada doyuyor" : "\(v) min a week; benefit plateaus at 40"
                 }
             case .sleep:
                 definition = x.sleepHours.map { h in
-                    let d = Format.duration(minutes: h * 60, lang)
-                    guard h >= 7 else { return d }
-                    return d + (tr ? "; 7 saatin üstünde ek kazanç yok" : "; no extra gain above 7 hours")
+                    Format.duration(minutes: h * 60, lang) + (tr ? "; 7 saatin üstünde ek kazanç yok" : "; no extra gain above 7 hours")
                 }
             case .regularity:
                 definition = x.onsetSD.map { sd in

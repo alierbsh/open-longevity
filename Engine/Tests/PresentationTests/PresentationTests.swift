@@ -174,18 +174,23 @@ final class LongTermAndTrendsTests: XCTestCase {
         XCTAssertEqual(en.range, "range 0.5 – 1.6 years")
         XCTAssertEqual(tr.status, "Tam · 180 günün 180’i · 7 girdinin 7’si · haftalık güncellenir. 40 yaşın altında “sağlık yaşı” yerine bu karşılaştırma gösterilir.")
         XCTAssertEqual(en.status, "Complete · 180 of 180 days · 7 of 7 inputs · updated weekly. Under 40, this comparison is shown instead of a “health age”.")
-        XCTAssertEqual(tr.direction, "Lehine kayıyor · son 4 hafta · en çok düzen")
-        XCTAssertEqual(en.direction, "Moving in your favor · last 4 weeks · mostly regularity")
+        XCTAssertEqual(tr.heading, "Son 180 gün · önerilere uyan birine göre")
+        XCTAssertEqual(en.heading, "Last 180 days · vs. someone meeting the guidelines")
+        XCTAssertEqual(tr.direction, "Lehine kayıyor")
+        XCTAssertEqual(en.direction, "Moving in your favor")
+        XCTAssertEqual(tr.directionDetail, "son 4 hafta · en çok düzen")
+        XCTAssertEqual(en.directionDetail, "last 4 weeks · mostly regularity")
+        XCTAssertEqual(en.footnote, "Only inputs where several studies point the same way. An observational estimate, not a promise.")
         XCTAssertEqual(tr.contributions.map(\.text), ["0,6 yıl lehine", "0,3 yıl lehine", "0,1 yıl lehine", "0,0 yıl", "0,2 yıl aleyhine",
                                                       "0,1 yıl lehine", "0,1 yıl aleyhine"])
         XCTAssertEqual(en.contributions.first?.text, "0.6 yrs in favor")
         let e = Format.number(Healthspan.expectedVO2(age: 30, female: false, kg: 80), .tr)
         XCTAssertEqual(tr.contributions.map(\.definition), ["günde ort. 10.500 adım", "antrenmanda haftada 160 dk orta, 25 dk yüksek",
-                                                            "haftada 290 dk", "7 sa 25 dk; 7 saatin üstünde ek kazanç yok",
+                                                            "haftada 290 dk; 40 dakikada doyuyor", "7 sa 25 dk; 7 saatin üstünde ek kazanç yok",
                                                             "dalış saatin haftada 65 dk oynuyor", "dinlenme 61 atım/dk",
                                                             "49; yaşına ve kilona göre beklenen \(e)"])
         XCTAssertEqual(en.contributions.map(\.definition), ["avg 10,500 steps a day", "160 min moderate, 25 min vigorous a week in workouts",
-                                                            "290 min a week", "7 h 25 min; no extra gain above 7 hours",
+                                                            "290 min a week; benefit plateaus at 40", "7 h 25 min; no extra gain above 7 hours",
                                                             "your sleep onset swings 65 min a week", "resting 61 bpm",
                                                             "49; \(e) expected for your age and weight"])
     }
@@ -210,6 +215,13 @@ final class LongTermAndTrendsTests: XCTestCase {
         XCTAssertEqual(tr.habits.first { $0.habit == .lateBed }?.pending, "henüz belli değil: 12 gece daha")
         XCTAssertEqual(en.habits.first { $0.habit == .lateBed }?.pending, "not clear yet: 12 more nights")
         XCTAssertEqual(tr.note, "Bu bir birliktelik; neden olduğunu göstermez.")
+        let mixed = Effects.Result(outcome: .hrv, habit: .weekend, yes: 90, no: 250, naive: 0.1, adjusted: 0.1, modelNights: 330,
+                                   p: 0.3, q: 0.8, firstHalf: 0.2, secondHalf: -0.1, noise: 0.3, shown: false)
+        let quiet = Effects.Result(outcome: .hrv, habit: .manySteps, yes: 110, no: 220, naive: 0.05, adjusted: 0.05, modelNights: 330,
+                                   p: 0.4, q: 0.8, firstHalf: 0.05, secondHalf: 0.04, noise: 0.3, shown: false)
+        let reasons = TrendsPage([mixed, quiet], .tr)
+        XCTAssertEqual(reasons.habits.first { $0.habit == .weekend }?.pending, "henüz belli değil: ilk ve son geceler farklı yönde")
+        XCTAssertEqual(reasons.habits.first { $0.habit == .manySteps }?.pending, "henüz belli değil: şimdilik rastlantıdan ayrılmıyor")
     }
 
     /// A year of a synthetic person: the long-term page and the built-in habit effect read in both languages.

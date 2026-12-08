@@ -25,8 +25,15 @@ public struct TrendsPage: Sendable, Codable {
             var pending: String?
             if found.isEmpty {
                 let more = rows.map { Swift.max($0.moreYes, $0.moreNo) }.min() ?? Effects.minNights
-                pending = more > 0 ? (tr ? "henüz belli değil: \(more) gece daha" : "not clear yet: \(more) more nights")
-                                   : (tr ? "henüz belli değil" : "not clear yet")
+                let ready = rows.filter { $0.moreYes == 0 && $0.moreNo == 0 }
+                let best = ready.min { ($0.p ?? 2) < ($1.p ?? 2) }
+                if more > 0 {
+                    pending = tr ? "henüz belli değil: \(more) gece daha" : "not clear yet: \(more) more nights"
+                } else if best?.halvesAgree == false {
+                    pending = tr ? "henüz belli değil: ilk ve son geceler farklı yönde" : "not clear yet: earlier and later nights point different ways"
+                } else {
+                    pending = tr ? "henüz belli değil: şimdilik rastlantıdan ayrılmıyor" : "not clear yet: can't be told apart from chance so far"
+                }
             }
             return Habit(habit: h, name: Self.name(h, lang), findings: found, pending: pending)
         }
