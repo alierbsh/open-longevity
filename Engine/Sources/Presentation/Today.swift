@@ -1,0 +1,269 @@
+import Foundation
+import Engine
+
+/// The Today screen, top to bottom (design: "Bugün"): date and last update, the morning sentence,
+/// then Recovery, Sleep, Load, the night vitals and the daytime card, and context lines. Every text
+/// in Turkish or English; values are formatted, words come before numbers, no score or percentage.
+public struct Today: Sendable, Codable {
+    /// One Recovery input as a chip: value with its unit, the usual range, where tonight sits.
+    public struct Chip: Sendable, Codable, Equatable {
+        public let input: Recovery.Input
+        public let name: String
+        public let value: String?
+        public let unit: String
+        public let usual: String?
+        public let zone: Words.Zone?
+        public let missing: Bool
+    }
+
+    public struct RecoveryCard: Sendable, Codable {
+        public let state: Recovery.Status
+        public let word: String
+        /// Position on the arc, −3…3 (nil: nothing to place).
+        public let position: Double?
+        public let zone: Words.Zone?
+        public let evidence: String
+        public let chips: [Chip]
+    }
+
+    public struct SleepCard: Sendable, Codable {
+        public let state: Sleep.Status
+        public let duration: String?
+        public let typical: String?
+        public let sentence: String
+    }
+
+    public struct LoadCard: Sendable, Codable {
+        public let state: Load.Status
+        public let today: String?
+        public let todayRange: String?
+        public let week: String?
+        public let advice: String?
+    }
+
+    public struct Line: Sendable, Codable {
+        public let text: String
+        /// Draw attention (orange, always with the text).
+        public let attention: Bool
+    }
+
+    public let date: String
+    public let updated: String?
+    public let sentence: String
+    public let recovery: RecoveryCard
+    public let sleep: SleepCard
+    public let load: LoadCard
+    public let vitals: Line
+    public let daytime: Line
+    public let context: [String]
+
+    /// `firstDay` numbers the snapshot's day; `updatedAt` is the wall-clock time of the last update.
+    public init(_ s: Snapshot, firstDay: Int, updatedAt: Int? = nil, _ lang: Language) {
+        let tr = lang == .tr
+        date = Format.longDate(firstDay + s.day * 86_400, lang)
+        updated = updatedAt.map { (tr ? "güncellendi " : "updated ") + Format.clock($0) }
+        recovery = Self.recovery(s.recovery, lang)
+        sleep = Self.sleep(s.sleep, lang)
+        load = Self.load(s.load, lang)
+        vitals = Self.vitals(s.monitor, lang)
+        daytime = Self.daytime(s.daytime, lang)
+        sentence = Self.sentence(s, lang)
+        var context: [String] = []
+        if s.recovery.eveningContext == true {
+            context.append(tr ? "Akşam nabzın uykudan önceki 4 saatte, dururken alışılmışın üstündeydi."
+                              : "Your heart rate at rest was above usual in the 4 hours before sleep.")
+        }
+        self.context = context
+    }
+
+    // MARK: - Recovery
+
+    static let chipOrder: [Recovery.Input] = [.sleepHR, .hrv, .resp, .wtemp]
+
+    static func recovery(_ r: Snapshot.RecoveryCard, _ lang: Language) -> RecoveryCard {
+        let tr = lang == .tr
+        let chips = chipOrder.map { chip($0, r.readings[$0], lang) }
+        switch r.state {
+        case .noData:
+            return RecoveryCard(state: r.state, word: Words.noData(lang), position: nil, zone: nil,
+                                evidence: tr ? "Dün gece uyku nabzı ölçülmedi" : "No sleeping heart rate last night", chips: chips)
+        case .calibrating:
+            let n = min(r.rangeNights, Baseline.minReady)
+            return RecoveryCard(state: r.state, word: Words.calibrating(lang), position: nil, zone: nil,
+                                evidence: tr ? "\(Baseline.minReady) gecenin \(Format.trPossessive(n))" : "\(n) of \(Baseline.minReady) nights",
+                                chips: chips)
+        case .partial, .full:
+            let position = r.value.map { min(max($0, -3), 3) }
+            let range = min(r.rangeNights, Recovery.baselineWindow)
+            let evidence = tr ? "4 girdinin \(Format.trPossessive(r.inputs)) · \(range) gecelik aralık"
+                              : "\(r.inputs) of 4 inputs · \(range)-night range"
+            return RecoveryCard(state: r.state, word: Words.level(r.level, lang), position: position,
+                                zone: position.map { Words.zone($0) }, evidence: evidence, chips: chips)
+        }
+    }
+
+    static func chip(_ i: Recovery.Input, _ reading: Snapshot.Reading?, _ lang: Language) -> Chip {
+        let units: [Recovery.Input: (tr: String, en: String)] = [.sleepHR: ("atım/dk", "bpm"), .hrv: ("ms", "ms"),
+                                                                 .resp: ("/dk", "/min"), .wtemp: ("°C", "°C")]
+        let unit = lang == .tr ? units[i]!.tr : units[i]!.en
+        guard let r = reading, let v = r.value else {
+            return Chip(input: i, name: Words.input(i, lang), value: nil, unit: unit, usual: nil, zone: nil, missing: true)
+        }
+        func show(_ x: Double) -> String {
+            switch i {
+            case .sleepHR: return Format.number(x, lang)
+            case .hrv: return Format.number(Foundation.exp(x), lang)
+            case .resp: return Format.number(x, decimals: 1, lang)
+            case .wtemp: return Format.number(x, decimals: 1, signed: true, lang)
+            }
+        }
+        var usual: String?
+        if let lo = r.low, let hi = r.high {
+            let range = i == .wtemp ? "\(show(lo)) / \(show(hi))" : "\(show(lo))–\(show(hi))"
+            usual = (lang == .tr ? "alışılmış " : "usual ") + range
+        }
+        return Chip(input: i, name: Words.input(i, lang), value: show(v), unit: unit, usual: usual,
+                    zone: r.z.map { Words.zone($0) }, missing: false)
+    }
+
+    // MARK: - Sleep
+
+    static let nearMinutes = 5.0
+
+    static func sleep(_ s: Snapshot.SleepCard, _ lang: Language) -> SleepCard {
+        let tr = lang == .tr
+        guard let m = s.minutesAsleep else {
+            return SleepCard(state: s.state, duration: nil, typical: nil,
+                             sentence: tr ? "Dün gece ana uyku yok." : "No main sleep last night.")
+        }
+        let d = Format.duration(minutes: m, lang)
+        var sentence = tr ? "Dün gece \(d)." : "\(d) last night."
+        if let b = s.balance7 {
+            let n = Format.duration(minutes: abs(b), lang)
+            if abs(b) < nearMinutes {
+                sentence += tr ? " Son 7 gece tipik sürene yakın." : " The last 7 nights were close to your typical."
+            } else {
+                sentence += tr ? " Son 7 gece tipik sürenin \(n) \(b < 0 ? "altında" : "üstünde")."
+                               : " The last 7 nights ran \(n) \(b < 0 ? "below" : "above") your typical."
+            }
+        }
+        return SleepCard(state: s.state, duration: d,
+                         typical: s.typicalMinutes.map { (tr ? "tipik " : "typical ") + Format.hoursMinutes($0) }, sentence: sentence)
+    }
+
+    // MARK: - Load
+
+    static func load(_ l: Snapshot.LoadCard, _ lang: Language) -> LoadCard {
+        let tr = lang == .tr
+        guard l.state != .noData else {
+            return LoadCard(state: l.state, today: nil, todayRange: nil, week: tr ? "Bugün nabız kaydı yok." : "No heart rate today.", advice: nil)
+        }
+        let today = l.today.map { tr ? "Bugün şu ana kadar \(Format.number($0, lang))" : "\(Format.number($0, lang)) so far today" }
+        var range: String?, advice: String?, week: String?
+        if let lo = l.todayLow, let hi = l.todayHigh {
+            let r = "\(Format.number(lo, lang))–\(Format.number(hi, lang))"
+            range = tr ? "bugünün aralığı \(r)" : "today's range \(r)"
+            if hi <= 0 {
+                advice = tr ? "Haftan alışılmış aralığının üstünde; bugün hafif bir gün onu geri getirir."
+                            : "Your week is above its usual range; a light day brings it back."
+            } else {
+                advice = tr ? "Haftayı alışılmış aralığında tutmak için bugün \(r) arası yük yeterli."
+                            : "Anything from \(Format.number(lo, lang)) to \(Format.number(hi, lang)) today keeps your week in its usual range."
+            }
+        }
+        if let w = l.week, let lo = l.bandLow, let hi = l.bandHigh {
+            week = tr ? "7 günlük yük \(Format.number(w, lang)); alışılmış aralık \(Format.number(lo, lang)) ile \(Format.number(hi, lang)) arası"
+                      : "7-day load \(Format.number(w, lang)); usual range \(Format.number(lo, lang)) to \(Format.number(hi, lang))"
+        } else if l.state == .calibrating {
+            week = tr ? "Alışılmış haftan oluşuyor." : "Your usual week is forming."
+        }
+        return LoadCard(state: l.state, today: today, todayRange: range, week: week, advice: advice)
+    }
+
+    // MARK: - Vitals and daytime
+
+    static func vitals(_ m: Snapshot.MonitorCard, _ lang: Language) -> Line {
+        let tr = lang == .tr
+        guard m.state != .noData else { return Line(text: Words.noData(lang), attention: false) }
+        if m.flag == true {
+            let names = m.outside.map { Words.vital($0, lang) }.joined(separator: ", ")
+            return Line(text: tr ? "\(m.outside.count) vital alışılmışın dışında: \(names)"
+                                 : "\(m.outside.count) vitals outside usual: \(names)", attention: true)
+        }
+        let inside = m.vitals - (m.out ?? 0)
+        var text = tr ? "\(inside)/\(m.vitals) alışılmış" : "\(inside)/\(m.vitals) usual"
+        for v in m.changing {
+            let up = (m.drift[v] ?? 0) > 0
+            text += " · " + Words.vital(v, lang) + (tr ? (up ? " yukarı kayıyor" : " aşağı kayıyor") : (up ? " drifting up" : " drifting down"))
+        }
+        return Line(text: text, attention: false)
+    }
+
+    static func daytime(_ d: Snapshot.DaytimeCard, _ lang: Language) -> Line {
+        let tr = lang == .tr
+        guard let v = d.restingHR else { return Line(text: Words.noData(lang), attention: false) }
+        var text = tr ? "gündüz değeri \(Format.number(v, lang)) atım/dk" : "daytime value \(Format.number(v, lang)) bpm"
+        if let e = d.stripEpisodes, e > 0 {
+            text += tr ? " · \(e) kez alışılmışın üstünde" : " · above usual \(e) time\(e == 1 ? "" : "s")"
+        }
+        return Line(text: text, attention: false)
+    }
+
+    // MARK: - The morning sentence
+
+    static let typicalNearMinutes = 10.0
+
+    static func sentence(_ s: Snapshot, _ lang: Language) -> String {
+        let tr = lang == .tr
+        let r = s.recovery
+        switch r.state {
+        case .noData:
+            return tr ? "Dün geceden veri yok." : "No data from last night."
+        case .calibrating:
+            let n = min(r.rangeNights, Baseline.minReady)
+            return tr ? "Kişisel aralıkların oluşuyor: \(Baseline.minReady) gecenin \(Format.trPossessive(n))."
+                      : "Your personal ranges are forming: \(n) of \(Baseline.minReady) nights."
+        case .partial, .full:
+            break
+        }
+        func place(_ i: Recovery.Input) -> Int? {
+            guard let z = r.readings[i]?.z else { return nil }
+            return z >= 1 ? 1 : (z <= -1 ? -1 : 0)
+        }
+        let hr = place(.sleepHR), hrv = place(.hrv)
+        var first: String
+        if hr == 0 && hrv == 0 {
+            first = tr ? "Uyku nabzın ve HRV’n alışılmış aralığında." : "Your sleeping heart rate and HRV are in their usual range."
+        } else {
+            func trPart(_ subject: String, _ p: Int?) -> String {
+                switch p {
+                case 0: return "\(subject) alışılmış aralığında"
+                case 1: return "\(subject) alışılmışın üstünde"
+                case -1: return "\(subject) alışılmışın altında"
+                default: return "\(subject) ölçülmedi"
+                }
+            }
+            func enPart(_ subject: String, _ p: Int?, _ own: String) -> String {
+                switch p {
+                case 0: return "\(subject) is in \(own) usual range"
+                case 1: return "\(subject) is above usual"
+                case -1: return "\(subject) is below usual"
+                default: return "\(subject) wasn't measured"
+                }
+            }
+            first = tr ? "\(trPart("Uyku nabzın", hr)), \(trPart(hrv == nil ? "HRV" : "HRV’n", hrv))."
+                       : "\(enPart("Your sleeping heart rate", hr, "its")); \(enPart(hrv == nil ? "HRV" : "your HRV", hrv, "its"))."
+        }
+        guard let m = s.sleep.minutesAsleep, let t = s.sleep.typicalMinutes else { return first }
+        let diff = m - t, n = Int(abs(diff).rounded())
+        let second: String
+        if abs(diff) < typicalNearMinutes {
+            second = tr ? "Dün gece tipik süren kadar uyudun." : "You slept about as long as on a typical night."
+        } else if diff < 0 {
+            second = tr ? "Dün gece tipik sürenden \(n) dakika kısa uyudun." : "You slept \(n) minutes less than on a typical night."
+        } else {
+            second = tr ? "Dün gece tipik sürenden \(n) dakika uzun uyudun." : "You slept \(n) minutes more than on a typical night."
+        }
+        return first + " " + second
+    }
+}

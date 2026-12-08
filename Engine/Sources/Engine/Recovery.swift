@@ -58,6 +58,10 @@ public enum Recovery {
 
     public struct Day: Sendable {
         public let z: [Input: Double]
+        /// Tonight's value of each input (HRV: the pooled ln RMSSD).
+        public let values: [Input: Double]
+        /// The usual range: center ± one spread (HRV: the spread of the pooled value).
+        public let usual: [Input: ClosedRange<Double>]
         public let state: [Input: InputState]
         public let n: [Input: Int]
         public let hrv: PooledHRV
@@ -142,10 +146,12 @@ public enum Recovery {
         }
         return nights.indices.map { i in
             var z: [Input: Double] = [:], state: [Input: InputState] = [:], n: [Input: Int] = [:]
+            var values: [Input: Double] = [:], usual: [Input: ClosedRange<Double>] = [:]
             for input in Input.allCases {
                 let b = baselines[input]![i]
                 n[input] = b.n
                 let value = input == .hrv ? pooled[i].value : series[input]![i]
+                values[input] = value
                 state[input] = value == nil ? .noData : InputState(rawValue: b.state.rawValue)!
                 guard b.state != .noBaseline, let v = value, let center = b.center, let spread = b.spread else { continue }
                 var scale = spread
@@ -153,6 +159,7 @@ public enum Recovery {
                     guard pooled[i].nights > 0 else { continue }
                     scale = spread * (slow + (1 - slow) / Double(pooled[i].nights)).squareRoot()
                 }
+                if scale.isFinite && scale >= 0 { usual[input] = (center - scale)...(center + scale) }
                 z[input] = clip((v - center) / scale)
             }
             var weight: [Input: Double] = [:]
@@ -168,7 +175,7 @@ public enum Recovery {
             let composite = (variance > 0 && z[.sleepHR] != nil) ? numerator / variance.squareRoot() : nil
             let status: Status = nights[i].sleepHR == nil ? .noData
                 : (state[.sleepHR] != .ready ? .calibrating : (inputs < 4 ? .partial : .full))
-            return Day(z: z, state: state, n: n, hrv: pooled[i], composite: composite, inputs: inputs,
+            return Day(z: z, values: values, usual: usual, state: state, n: n, hrv: pooled[i], composite: composite, inputs: inputs,
                        level: level(composite), status: status)
         }
     }

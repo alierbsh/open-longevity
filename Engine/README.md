@@ -33,6 +33,8 @@ Times are local wall-clock seconds (as if local time were UTC); day 0 starts at 
 | `Snapshot.swift` | One day as the screens, widgets and watch read it: a Codable card per module, no raw samples. |
 | `Ledger.swift` | The day ledger: each night and day computed once from three days of raw samples and kept (about 1.3 KB a day); every score recomputed from the records in milliseconds. Raw samples are never stored. In the app (`advance`), values the whole history decides (maximum heart rate, workout thirds, what counts as still) follow the data from the day it shows up; the past keeps what it was computed with, and a sleep schedule that moves by more than an hour asks for a rebuild. |
 
+`Presentation` (a third library) writes what the screens, widgets and watch say, in Turkish and English: numbers, durations and dates the way the approved design writes them, the Today screen (morning sentence, cards, chips, evidence lines) and the widget glance (words and positions only, no measured values). It has no UI framework, so it is tested on Linux like the engine; its tests hold the design's own sentences.
+
 `SyntheticHealth` (a second library in the package) generates a synthetic person: seeded, deterministic streams with switches for the defects Health really shows (two sources, no motion flag, clock change, sparse HRV, unstaged sleep, missing streams) and illness days. It feeds demo mode and the end-to-end tests.
 
 ## Tests
