@@ -76,7 +76,7 @@ public struct HealthspanPage: Sendable, Codable {
         let even = shown == Format.number(0, decimals: 1, lang)
         var lo = -(a.high ?? 0), hi = -(a.low ?? 0)
         if lo > hi { swap(&lo, &hi) }
-        let interval = "\(Format.number(lo, decimals: 1, lang))–\(Format.number(hi, decimals: 1, lang))"
+        let interval = "\(Format.number(lo, decimals: 1, lang)) – \(Format.number(hi, decimals: 1, lang))"
         let window = r.windowDays ?? days
         if even {
             sentence = tr ? "Son \(window) gün, önerilere uyan biriyle yaklaşık aynı yerde (aralık \(interval))."

@@ -165,8 +165,8 @@ final class LongTermAndTrendsTests: XCTestCase {
     func testHealthspanPage() {
         let tr = HealthspanPage(Self.reading(), age: 30, female: false, .tr)
         let en = HealthspanPage(Self.reading(), age: 30, female: false, .en)
-        XCTAssertEqual(tr.sentence, "Son 180 gün, önerilere uyan birine göre yaklaşık 0,8 yıl lehine (aralık 0,5–1,6).")
-        XCTAssertEqual(en.sentence, "Over the last 180 days, about 0.8 years in your favor compared with someone meeting the guidelines (range 0.5–1.6).")
+        XCTAssertEqual(tr.sentence, "Son 180 gün, önerilere uyan birine göre yaklaşık 0,8 yıl lehine (aralık 0,5 – 1,6).")
+        XCTAssertEqual(en.sentence, "Over the last 180 days, about 0.8 years in your favor compared with someone meeting the guidelines (range 0.5 – 1.6).")
         XCTAssertEqual(tr.value, "0,8")
         XCTAssertEqual(tr.label, "yıl lehine")
         XCTAssertEqual(en.label, "years in your favor")
