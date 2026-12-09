@@ -234,6 +234,100 @@ public enum Healthspan {
                           contributions: contributions, missing: missing, early: rule.state == .early)
     }
 
+    // MARK: what could change (research/06, item 11)
+
+    /// A habit change the Healthspan page can name, in the sizes research/06 tried on real data. Each rests on
+    /// at least two curves in the model; moderate minutes rest on one (Lee 2022), so they are never named.
+    public enum Change: String, CaseIterable, Sendable, Codable {
+        /// The weekly sleep-onset swing 30 minutes smaller, not under 30 (both curves are flat below).
+        case regularity
+        /// 30 more minutes of vigorous activity a week, inside workouts.
+        case vigorous
+        /// 1 000 more steps a day.
+        case steps
+        /// 30 more minutes of strength training a week.
+        case strength
+        /// 30 more minutes of sleep a night.
+        case sleep
+
+        public var input: Input {
+            switch self {
+            case .regularity: return .regularity
+            case .vigorous: return .activity
+            case .steps: return .steps
+            case .strength: return .strength
+            case .sleep: return .sleep
+            }
+        }
+    }
+
+    public struct Suggestion: Sendable, Codable, Equatable {
+        public let change: Change
+        /// The habit now and after the change, in its own unit (minutes a week, steps a day, hours).
+        public let from: Double
+        public let to: Double
+        /// Years the change moves the main estimate in the person's favour.
+        public let years: Double
+        /// The smallest gain over the alternative choices; above zero whenever a change is named.
+        public let least: Double
+    }
+
+    /// A change worth naming moves the main estimate by at least this much.
+    public static let suggestionMinYears = 0.1
+    public static let suggestionLimit = 2
+
+    static func applying(_ change: Change, to i: Inputs) -> (inputs: Inputs, from: Double, to: Double)? {
+        var x = i
+        switch change {
+        case .regularity:
+            guard let sd = i.onsetSD, sd > 30 else { return nil }
+            x.onsetSD = max(sd - 30, 30)
+            return (x, sd, x.onsetSD!)
+        case .vigorous:
+            guard let v = i.vpa, i.mpa != nil else { return nil }
+            x.vpa = v + 30
+            return (x, v, v + 30)
+        case .steps:
+            guard let s = i.steps else { return nil }
+            x.steps = s + 1000
+            return (x, s, s + 1000)
+        case .strength:
+            guard let s = i.strength else { return nil }
+            x.strength = s + 30
+            return (x, s, s + 30)
+        case .sleep:
+            guard let h = i.sleepHours else { return nil }
+            x.sleepHours = h + 0.5
+            return (x, h, h + 0.5)
+        }
+    }
+
+    /// The changes worth naming, largest first: the main estimate and every alternative choice agree that
+    /// the change is a gain (where the curves part, as for sleep above 7 hours, nothing is named), and the
+    /// main estimate puts it at `suggestionMinYears` or more. Only the changed input's years move.
+    public static func suggestions(_ i: Inputs, age: Double, female: Bool) -> [Suggestion] {
+        Array(candidates(i, age: age, female: female).prefix(suggestionLimit))
+    }
+
+    /// Every change that passes, largest first.
+    static func candidates(_ i: Inputs, age: Double, female: Bool) -> [Suggestion] {
+        var out: [Suggestion] = []
+        for change in Change.allCases {
+            guard let changed = applying(change, to: i) else { continue }
+            var gains: [Double] = []
+            for c in [Choice.standard] + Choice.alternatives {
+                guard let before = years(terms(i, age: age, female: female, c), g: c.g).perInput[change.input],
+                      let after = years(terms(changed.inputs, age: age, female: female, c), g: c.g).perInput[change.input]
+                else { break }
+                gains.append(before - after)
+            }
+            guard gains.count == Choice.alternatives.count + 1, let main = gains.first, let least = gains.min(),
+                  least > 1e-9, main >= suggestionMinYears else { continue }
+            out.append(Suggestion(change: change, from: changed.from, to: changed.to, years: main, least: least))
+        }
+        return out.sorted { $0.years > $1.years }
+    }
+
     // MARK: window of daily inputs
 
     public struct DailyInputs: Sendable, Codable, Equatable {

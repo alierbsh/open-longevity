@@ -1,17 +1,28 @@
 import Engine
 
-/// The Healthspan (Uzun vade) page: where the habits of the window put the person against someone
-/// meeting the guidelines, in years in their favour or against them, with the range, the state of the
-/// estimate, each input's share and, when it passes its filter, the direction.
+/// The Healthspan (Uzun vade) page as the approved design writes it: where the habits of the window put
+/// the person against someone meeting the guidelines (years in their favour or against them, the range,
+/// the state of the estimate), each input's share and what it was, the direction when it passes its
+/// filter, and "What could I change" when every curve agrees.
 public struct HealthspanPage: Sendable, Codable {
     public struct Contribution: Sendable, Codable, Equatable {
         public let input: Healthspan.Input
         public let name: String
-        /// Years in the person's favour (negative: against them); nil when the input is missing.
+        /// Years in the person's favour (negative: against them), to one decimal; nil when missing.
         public let years: Double?
+        /// "0,6 lehine", "0,3 aleyhine", "0", or "veri yok".
         public let text: String
         /// What the input was in the window ("avg 10,500 steps a day").
         public let definition: String?
+    }
+
+    /// One "What could I change" card: "≈0,3" · "yıl lehine" · "Yatış saatini sabitle" · "haftalık oynama 65 → 35 dk".
+    public struct ChangeCard: Sendable, Codable, Equatable {
+        public let change: Healthspan.Change
+        public let value: String
+        public let label: String
+        public let title: String
+        public let detail: String
     }
 
     public let state: Healthspan.State
@@ -24,16 +35,28 @@ public struct HealthspanPage: Sendable, Codable {
     public let value: String?
     public let label: String?
     public let range: String?
+    /// Ends of the hero's axis ("4 yıl lehine", "4 yıl aleyhine"); zero sits in the middle.
+    public let axisFavor: String
+    public let axisAgainst: String
     /// State of the estimate: complete, early, missing inputs, how much history it rests on.
     public let status: String
     public let contributionsTitle: String
+    /// Most in the person's favour first, missing inputs last.
     public let contributions: [Contribution]
-    /// "Moving in your favor", with "last 4 weeks · mostly regularity" under it.
+    public let directionTitle: String
+    /// "Moving in your favor", with "last 4 weeks · mostly regularity" beside it.
     public let direction: String?
     public let directionDetail: String?
+    public let changesTitle: String
+    public let changes: [ChangeCard]
+    /// Instead of the cards when there is a number but no change passes.
+    public let noChange: String?
+    /// Under the changes.
     public let footnote: String
 
-    static let order: [Healthspan.Input] = [.steps, .activity, .strength, .sleep, .regularity, .rhr, .vo2]
+    /// The design's order, used between equal contributions.
+    static let order: [Healthspan.Input] = [.steps, .vo2, .activity, .rhr, .sleep, .strength, .regularity]
+    static let axisYears = 4
 
     public init(_ r: Healthspan.Reading, age: Double, female: Bool, _ lang: Language) {
         let tr = lang == .tr
@@ -44,10 +67,23 @@ public struct HealthspanPage: Sendable, Codable {
         title = tr ? "Uzun vade" : "Healthspan"
         heading = tr ? "Son \(r.windowDays ?? Healthspan.windowDays) gün · önerilere uyan birine göre"
                      : "Last \(r.windowDays ?? Healthspan.windowDays) days · vs. someone meeting the guidelines"
+        axisFavor = tr ? "\(Self.axisYears) yıl lehine" : "\(Self.axisYears) yrs in favor"
+        axisAgainst = tr ? "\(Self.axisYears) yıl aleyhine" : "\(Self.axisYears) yrs against"
         contributionsTitle = tr ? "Katkılar" : "Contributions"
+        directionTitle = tr ? "Gidişat · 6 ay" : "Direction · 6 months"
+        changesTitle = tr ? "Neyi değiştirsem" : "What could I change"
         footnote = tr ? "Yalnızca birden çok çalışmanın aynı yönü gösterdiği girdiler. Gözlemsel tahmin; bir söz değil."
                       : "Only inputs where several studies point the same way. An observational estimate, not a promise."
-        contributions = Self.order.map { Self.contribution($0, a, r.inputs, age: age, female: female, lang) }
+        let all = Self.order.enumerated().map { ($0.offset, Self.contribution($0.element, a, r.inputs, age: age, female: female, lang)) }
+        contributions = all.sorted { x, y in
+            switch (x.1.years, y.1.years) {
+            case let (p?, q?) where p != q: return p > q
+            case (.some, nil): return true
+            case (nil, .some): return false
+            default: return x.0 < y.0
+            }
+        }.map(\.1)
+        changes = r.suggestions.map { Self.card($0, lang) }
         direction = r.direction.map { d in
             d.trend == .better ? (tr ? "Lehine kayıyor" : "Moving in your favor") : (tr ? "Aleyhine kayıyor" : "Moving against you")
         }
@@ -59,18 +95,19 @@ public struct HealthspanPage: Sendable, Codable {
             let n = min(r.historyDays, 30)
             sentence = tr ? "İlk tahmin için 30 gün gerekiyor; şimdilik 30 günün \(Format.trPossessive(n))."
                           : "A first estimate needs 30 days; \(n) of 30 so far."
-            value = nil; label = nil; range = nil
+            value = nil; label = nil; range = nil; noChange = nil
             status = tr ? "Kalibre oluyor · 30 günün \(Format.trPossessive(n))" : "Calibrating · \(n) of 30 days"
             return
         case .noNumber:
             sentence = tr ? "Bir sayı için en az \(Healthspan.minInputs) girdi gerekiyor; şu an \(present)."
                           : "A number needs at least \(Healthspan.minInputs) inputs; there are \(present) now."
-            value = nil; label = nil; range = nil
+            value = nil; label = nil; range = nil; noChange = nil
             status = tr ? "Sayı yok · 7 girdinin \(Format.trPossessive(present))" : "No number · \(present) of 7 inputs"
             return
         case .partial, .early, .full:
             break
         }
+        noChange = changes.isEmpty ? (tr ? "Şimdilik öne çıkan bir değişiklik yok." : "Nothing stands out to change right now.") : nil
         let favor = -(a.value ?? 0)
         let shown = Format.number(abs(favor), decimals: 1, lang)
         let even = shown == Format.number(0, decimals: 1, lang)
@@ -114,7 +151,7 @@ public struct HealthspanPage: Sendable, Codable {
         case .steps: return tr ? "Adım" : "Steps"
         case .activity: return tr ? "Aktivite" : "Activity"
         case .strength: return tr ? "Kuvvet" : "Strength"
-        case .sleep: return tr ? "Uyku" : "Sleep"
+        case .sleep: return tr ? "Uyku süresi" : "Sleep duration"
         case .regularity: return tr ? "Düzen" : "Regularity"
         case .rhr: return tr ? "Dinlenme nabzı" : "Resting HR"
         case .vo2: return "VO₂ max"
@@ -147,9 +184,9 @@ public struct HealthspanPage: Sendable, Codable {
         let n = Format.number(abs(favor), decimals: 1, lang)
         let text: String
         if n == Format.number(0, decimals: 1, lang) {
-            text = tr ? "\(n) yıl" : "\(n) yrs"
+            text = "0"
         } else {
-            text = tr ? "\(n) yıl \(favor > 0 ? "lehine" : "aleyhine")" : "\(n) yrs \(favor > 0 ? "in favor" : "against")"
+            text = tr ? "\(n) \(favor > 0 ? "lehine" : "aleyhine")" : "\(n) \(favor > 0 ? "in favor" : "against")"
         }
         var definition: String?
         if let x {
@@ -179,7 +216,7 @@ public struct HealthspanPage: Sendable, Codable {
                     return tr ? "dalış saatin haftada \(v) dk oynuyor" : "your sleep onset swings \(v) min a week"
                 }
             case .rhr:
-                definition = x.rhr.map { tr ? "dinlenme \(Format.number($0, lang)) atım/dk" : "resting \(Format.number($0, lang)) bpm" }
+                definition = x.rhr.map { tr ? "gündüz değeri \(Format.number($0, lang)) atım/dk" : "daytime value \(Format.number($0, lang)) bpm" }
             case .vo2:
                 definition = x.vo2.map { v in
                     let e = Format.number(Healthspan.expectedVO2(age: age, female: female, kg: x.kg), lang)
@@ -189,5 +226,38 @@ public struct HealthspanPage: Sendable, Codable {
             }
         }
         return Contribution(input: i, name: name(i, lang), years: rounded(favor, to: 0.1), text: text, definition: definition)
+    }
+
+    /// Under a year to the nearest 0,05 ("0,25", "0,3"), from a year on to one decimal.
+    static func approx(_ years: Double, _ lang: Language) -> String {
+        let r = years < 1 ? rounded(years, to: 0.05) : rounded(years, to: 0.1)
+        let hundredths = Int((r * 100).rounded()) % 10 != 0
+        return "≈" + Format.number(r, decimals: hundredths ? 2 : 1, lang)
+    }
+
+    static func card(_ s: Healthspan.Suggestion, _ lang: Language) -> ChangeCard {
+        let tr = lang == .tr
+        func five(_ x: Double) -> String { Format.number(rounded(x, to: 5), lang) }
+        let title: String, detail: String
+        switch s.change {
+        case .regularity:
+            title = tr ? "Yatış saatini sabitle" : "Keep a steady bedtime"
+            detail = tr ? "haftalık oynama \(five(s.from)) → \(five(s.to)) dk" : "weekly swing \(five(s.from)) → \(five(s.to)) min"
+        case .vigorous:
+            title = tr ? "Haftada +30 dk yüksek yoğunluk" : "+30 min vigorous a week"
+            detail = tr ? "antrenman içinde" : "within workouts"
+        case .steps:
+            let a = Format.number(rounded(s.from, to: 100), lang), b = Format.number(rounded(s.to, to: 100), lang)
+            title = tr ? "Günde +\(Format.number(1000, lang)) adım" : "+\(Format.number(1000, lang)) steps a day"
+            detail = tr ? "günlük ortalama \(a) → \(b)" : "daily average \(a) → \(b)"
+        case .strength:
+            title = tr ? "Haftada +30 dk kuvvet" : "+30 min strength a week"
+            detail = tr ? "haftada \(five(s.from)) → \(five(s.to)) dk" : "\(five(s.from)) → \(five(s.to)) min a week"
+        case .sleep:
+            title = tr ? "Her gece +30 dk uyku" : "+30 min sleep a night"
+            detail = "\(Format.duration(minutes: s.from * 60, lang)) → \(Format.duration(minutes: s.to * 60, lang))"
+        }
+        return ChangeCard(change: s.change, value: approx(s.years, lang), label: tr ? "yıl lehine" : "years in your favor",
+                          title: title, detail: detail)
     }
 }
