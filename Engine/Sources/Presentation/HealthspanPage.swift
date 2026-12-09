@@ -1,9 +1,9 @@
 import Engine
 
-/// The Healthspan (Uzun vade) page as the approved design writes it: where the habits of the window put
-/// the person against someone meeting the guidelines (years in their favour or against them, the range,
-/// the state of the estimate), each input's share and what it was, the direction when it passes its
-/// filter, and "What could I change" when every curve agrees.
+/// The Healthspan (Uzun vade) page as the approved design writes it, with health age as the hero for every
+/// age (Muhammet's decision, 9 December 2026; under 40 with a wider interval and a note): where the habits of
+/// the window put the person against someone meeting the guidelines, each input's share and what it was, the
+/// direction when it passes its filter, and "What could I change" when every curve agrees.
 public struct HealthspanPage: Sendable, Codable {
     public struct Contribution: Sendable, Codable, Equatable {
         public let input: Healthspan.Input
@@ -31,10 +31,14 @@ public struct HealthspanPage: Sendable, Codable {
     public let heading: String
     /// The whole reading in one sentence, for VoiceOver and sharing.
     public let sentence: String
-    /// The hero number, years in favour or against ("0,8").
+    /// The hero: health age ("20,8") with its label and range.
     public let value: String?
     public let label: String?
     public let range: String?
+    /// Age and the difference from someone meeting the guidelines ("yaşın 22 · 1,2 yıl lehine").
+    public let difference: String?
+    /// Under 40 only: the estimate is extrapolated.
+    public let ageNote: String?
     /// Ends of the hero's axis ("4 yıl lehine", "4 yıl aleyhine"); zero sits in the middle.
     public let axisFavor: String
     public let axisAgainst: String
@@ -95,13 +99,13 @@ public struct HealthspanPage: Sendable, Codable {
             let n = min(r.historyDays, 30)
             sentence = tr ? "İlk tahmin için 30 gün gerekiyor; şimdilik 30 günün \(Format.trPossessive(n))."
                           : "A first estimate needs 30 days; \(n) of 30 so far."
-            value = nil; label = nil; range = nil; noChange = nil
+            value = nil; label = nil; range = nil; difference = nil; ageNote = nil; noChange = nil
             status = tr ? "Kalibre oluyor · 30 günün \(Format.trPossessive(n))" : "Calibrating · \(n) of 30 days"
             return
         case .noNumber:
             sentence = tr ? "Bir sayı için en az \(Healthspan.minInputs) girdi gerekiyor; şu an \(present)."
                           : "A number needs at least \(Healthspan.minInputs) inputs; there are \(present) now."
-            value = nil; label = nil; range = nil; noChange = nil
+            value = nil; label = nil; range = nil; difference = nil; ageNote = nil; noChange = nil
             status = tr ? "Sayı yok · 7 girdinin \(Format.trPossessive(present))" : "No number · \(present) of 7 inputs"
             return
         case .partial, .early, .full:
@@ -111,26 +115,27 @@ public struct HealthspanPage: Sendable, Codable {
         let favor = -(a.value ?? 0)
         let shown = Format.number(abs(favor), decimals: 1, lang)
         let even = shown == Format.number(0, decimals: 1, lang)
-        var lo = -(a.high ?? 0), hi = -(a.low ?? 0)
-        if lo > hi { swap(&lo, &hi) }
-        let interval = "\(Format.number(lo, decimals: 1, lang)) – \(Format.number(hi, decimals: 1, lang))"
         let window = r.windowDays ?? days
+        // Completed years, so the hero adds up with the age the person knows.
+        let years = Int(age.rounded(.down))
+        let h = Healthspan.healthAge(a, age: Double(years))!
+        let healthAge = Format.number(h.value, decimals: 1, lang)
+        let lo = Format.number(h.low, decimals: 1, lang), hi = Format.number(h.high, decimals: 1, lang)
+        let diff: String
         if even {
-            sentence = tr ? "Son \(window) gün, önerilere uyan biriyle yaklaşık aynı yerde (aralık \(interval))."
-                          : "Over the last \(window) days, about level with someone meeting the guidelines (range \(interval))."
-            label = tr ? "yıl" : "years"
+            diff = tr ? "fark yok" : "no difference"
         } else if favor > 0 {
-            sentence = tr ? "Son \(window) gün, önerilere uyan birine göre yaklaşık \(shown) yıl lehine (aralık \(interval))."
-                          : "Over the last \(window) days, about \(shown) years in your favor compared with someone meeting the guidelines (range \(interval))."
-            label = tr ? "yıl lehine" : "years in your favor"
+            diff = tr ? "\(shown) yıl lehine" : "\(shown) years in your favor"
         } else {
-            sentence = tr ? "Son \(window) gün, önerilere uyan birine göre yaklaşık \(shown) yıl aleyhine (aralık \(interval))."
-                          : "Over the last \(window) days, about \(shown) years against you compared with someone meeting the guidelines (range \(interval))."
-            label = tr ? "yıl aleyhine" : "years against you"
+            diff = tr ? "\(shown) yıl aleyhine" : "\(shown) years against you"
         }
-        value = shown
-        range = tr ? "aralık \(Format.number(lo, decimals: 1, lang)) – \(Format.number(hi, decimals: 1, lang)) yıl"
-                   : "range \(Format.number(lo, decimals: 1, lang)) – \(Format.number(hi, decimals: 1, lang)) years"
+        sentence = tr ? "Son \(window) gün, sağlık yaşın yaklaşık \(healthAge) (aralık \(lo) – \(hi)); önerilere uyan birine göre \(diff)."
+                      : "Over the last \(window) days, your health age is about \(healthAge) (range \(lo) – \(hi)), \(diff) compared with someone meeting the guidelines."
+        value = healthAge
+        label = tr ? "sağlık yaşı" : "health age"
+        range = tr ? "aralık \(lo) – \(hi)" : "range \(lo) – \(hi)"
+        difference = tr ? "yaşın \(years) · \(diff)" : "age \(years) · \(diff)"
+        ageNote = h.extrapolated ? (tr ? "40 yaşın altında bu tahmin daha belirsiz." : "Under 40, this estimate is less certain.") : nil
         var kind: [String] = []
         if a.early { kind.append(tr ? "Erken tahmin" : "Early estimate") }
         if !a.missing.isEmpty { kind.append(tr ? (kind.isEmpty ? "Eksik girdi" : "eksik girdi") : (kind.isEmpty ? "Missing inputs" : "missing inputs")) }
@@ -138,10 +143,6 @@ public struct HealthspanPage: Sendable, Codable {
         var line = kind.joined(separator: " · ")
         line += tr ? " · \(Healthspan.windowDays) günün \(Format.trPossessive(days)) · \(inputsCount) girdinin \(Format.trPossessive(present)) · haftalık güncellenir"
                    : " · \(days) of \(Healthspan.windowDays) days · \(present) of \(inputsCount) inputs · updated weekly"
-        if r.ageExtrapolated {
-            line += tr ? ". 40 yaşın altında “sağlık yaşı” yerine bu karşılaştırma gösterilir."
-                       : ". Under 40, this comparison is shown instead of a “health age”."
-        }
         status = line
     }
 

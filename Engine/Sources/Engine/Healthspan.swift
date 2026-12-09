@@ -234,6 +234,34 @@ public enum Healthspan {
                           contributions: contributions, missing: missing, early: rule.state == .early)
     }
 
+    // MARK: health age
+
+    /// Mortality slope of ages 30-50 in the US 2022 life table (0.044 men, 0.062 women; research/06): about half
+    /// of `g`. Under 40 the curves are extrapolated, and at this slope the same hazard ratios mean about twice the years.
+    public static let youngG = 0.05
+
+    public struct HealthAge: Sendable, Codable, Equatable {
+        public let value: Double
+        public let low: Double
+        public let high: Double
+        /// Under 40: the published curves start at 40, so the estimate is extrapolated and its interval wider.
+        public let extrapolated: Bool
+    }
+
+    /// Age plus the reading's years (negative years are in the person's favour), with the interval. Under 40
+    /// the interval also takes in the young slope, in quadrature on the side away from the reference.
+    public static func healthAge(_ a: Assessment, age: Double) -> HealthAge? {
+        guard let total = a.value, let low = a.low, let high = a.high else { return nil }
+        var lo = low, hi = high
+        let young = age < 40
+        if young {
+            let extra = abs(total) * (g / youngG - 1)
+            if total < 0 { lo = total - ((total - low) * (total - low) + extra * extra).squareRoot() }
+            if total > 0 { hi = total + ((high - total) * (high - total) + extra * extra).squareRoot() }
+        }
+        return HealthAge(value: age + total, low: age + lo, high: age + hi, extrapolated: young)
+    }
+
     // MARK: what could change (research/06, item 11)
 
     /// A habit change the Healthspan page can name, in the sizes research/06 tried on real data. Each rests on
