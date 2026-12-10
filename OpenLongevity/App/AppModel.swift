@@ -24,6 +24,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var status: Status = .idle
     @Published private(set) var source: Source
     @Published private(set) var profile: Profile
+    /// Share of the first read done (0...1) while it runs.
+    @Published private(set) var progress: Double?
 
     let lang: Language
     private let reader = HealthReader()
@@ -44,7 +46,10 @@ final class AppModel: ObservableObject {
     func load() async {
         switch source {
         case .demo: await showDemo()
-        case .health: await sync(force: true)
+        case .health:
+            // The last update's screens at once; fresh ones once Health has been read.
+            if board == nil, UIApplication.shared.isProtectedDataAvailable, let saved = Self.savedBoard() { board = saved }
+            await sync(force: true)
         }
     }
 
@@ -63,6 +68,8 @@ final class AppModel: ObservableObject {
             return
         }
         setSource(.health)
+        // No sample numbers on screen while the first read runs: they would look like the person's own.
+        board = nil
         await sync(force: true)
     }
 
@@ -99,6 +106,12 @@ final class AppModel: ObservableObject {
     // MARK: Health
 
     static var ledgerURL: URL { URL.documentsDirectory.appending(path: "ledger.json") }
+    static var boardURL: URL { URL.documentsDirectory.appending(path: "board.json") }
+
+    private static func savedBoard() -> Board? {
+        guard let data = try? Data(contentsOf: boardURL) else { return nil }
+        return try? JSONDecoder().decode(Board.self, from: data)
+    }
 
     func sync(force: Bool) async {
         guard source == .health, !running else { return }
@@ -113,7 +126,7 @@ final class AppModel: ObservableObject {
         let url = Self.ledgerURL
         var stored: Ledger?
         if FileManager.default.fileExists(atPath: url.path) {
-            // Kept with complete protection, like Health: nothing to do while the phone is locked.
+            // The ledger has complete protection, like Health: nothing to do while the phone is locked.
             guard UIApplication.shared.isProtectedDataAvailable else { return }
             // Unreadable after an update that changed its shape: built again from Health below.
             stored = try? Ledger.load(from: url)
@@ -128,19 +141,24 @@ final class AppModel: ObservableObject {
                     ledger = next
                 } else {
                     status = .reading
+                    progress = 0
                     ledger = try await LedgerSync.start(firstDay: saved.firstDay, today: today, profile: profile) { days in
-                        try await reader.raw(days, firstDay: saved.firstDay, count: today + 1)
+                        try await reader.raw(days, firstDay: saved.firstDay, count: today + 1, progress: Self.report)
                     }
                 }
             } else {
                 status = .reading
+                progress = 0
                 let firstDay = LocalTime.midnight(now, in: zone) - LedgerSync.historyDays * 86_400
                 let today = LedgerSync.historyDays
                 ledger = try await LedgerSync.start(firstDay: firstDay, today: today, profile: profile) { days in
-                    try await reader.raw(days, firstDay: firstDay, count: today + 1)
+                    try await reader.raw(days, firstDay: firstDay, count: today + 1, progress: Self.report)
                 }
             }
+            progress = nil
             try ledger.save(to: url)
+            // Complete protection, like Health itself: unreadable while the phone is locked.
+            try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
             let today = LocalTime.day(now, firstDay: ledger.firstDay, in: zone)
             let updated = LocalTime.seconds(now, in: zone)
             let done = ledger
@@ -148,6 +166,9 @@ final class AppModel: ObservableObject {
                 Board(done, profile: profile, day: today, updatedAt: updated, lang)
             }.value
             self.board = board
+            if let data = try? JSONEncoder().encode(board) {
+                try? data.write(to: Self.boardURL, options: [.atomic, .completeFileProtection])
+            }
             if let url = AppGroup.glanceURL {
                 try? GlanceFile.write(board.glance, to: url)
                 WidgetCenter.shared.reloadAllTimelines()
@@ -155,7 +176,15 @@ final class AppModel: ObservableObject {
             lastSync = now
             status = .idle
         } catch {
+            progress = nil
             status = .failed((error as NSError).localizedDescription)
+        }
+    }
+
+    /// Hands the reader's progress to the screens.
+    nonisolated static let report: @Sendable (Double) -> Void = { share in
+        Task { @MainActor in
+            if AppModel.shared.progress != nil { AppModel.shared.progress = share }
         }
     }
 }

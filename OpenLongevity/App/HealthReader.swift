@@ -1,6 +1,7 @@
 import Engine
 import Foundation
 import HealthKit
+import OSLog
 import Sync
 
 /// Reads Health into the engine's raw streams for a range of calendar days, on the engine's clock
@@ -37,19 +38,44 @@ final class HealthReader: @unchecked Sendable {
         return (age, female)
     }
 
+    /// Months read at the same time. Health answers each query slowly but can work on several at once.
+    static let parallelMonths = 3
+    /// Beat-series queries in flight at once inside a month.
+    static let parallelBeatSeries = 6
+    private let log = Logger(subsystem: "io.github.alierbsh.openlongevity", category: "health")
+
     /// Calendar days `days` of a history whose day 0 starts at `firstDay`, numbered for a ledger of `count` days.
-    /// Read a month at a time: a year of workout heart rate is about a million points.
-    func raw(_ days: ClosedRange<Int>, firstDay: Int, count: Int) async throws -> RawData {
+    /// Read a month at a time, a few months at once; `progress` gets the share of months done (0...1).
+    func raw(_ days: ClosedRange<Int>, firstDay: Int, count: Int,
+             progress: (@Sendable (Double) -> Void)? = nil) async throws -> RawData {
         let zone = TimeZone.current
-        var r = RawData(firstDay: firstDay, days: count)
-        r.dailySteps = [Double?](repeating: nil, count: count)
+        let clock = ContinuousClock(), began = clock.now
+        var months: [ClosedRange<Int>] = []
         var lo = days.lowerBound
         while lo <= days.upperBound {
             let hi = min(lo + 30, days.upperBound)
-            let start = LocalTime.date(firstDay + lo * 86_400, in: zone)
-            let end = LocalTime.date(firstDay + (hi + 1) * 86_400, in: zone)
-            try await read(into: &r, start: start, end: end, firstDay: firstDay, zone: zone)
+            months.append(lo...hi)
             lo = hi + 1
+        }
+        var r = RawData(firstDay: firstDay, days: count)
+        r.dailySteps = [Double?](repeating: nil, count: count)
+        try await withThrowingTaskGroup(of: RawData.self) { group in
+            var next = 0, done = 0
+            while next < min(Self.parallelMonths, months.count) {
+                let m = months[next]
+                next += 1
+                group.addTask { try await self.month(m, firstDay: firstDay, count: count, zone: zone) }
+            }
+            while let part = try await group.next() {
+                r.append(part)
+                done += 1
+                progress?(Double(done) / Double(months.count))
+                if next < months.count {
+                    let m = months[next]
+                    next += 1
+                    group.addTask { try await self.month(m, firstDay: firstDay, count: count, zone: zone) }
+                }
+            }
         }
         r.sleep.sort { $0.start < $1.start }
         r.heartRate.sort { $0.time < $1.time }
@@ -62,12 +88,24 @@ final class HealthReader: @unchecked Sendable {
         // A workout that crosses a month boundary comes back twice.
         var seen = Set<String>()
         r.workouts = r.workouts.sorted { $0.start < $1.start }.filter { seen.insert("\($0.start)-\($0.end)-\($0.activity)").inserted }
+        let seconds = (clock.now - began).components.seconds
+        log.notice("read \(days.count) days in \(seconds) s: \(r.heartRate.count) heart rate, \(r.hrv.count) HRV, \(r.workouts.count) workouts")
         return r
     }
 
-    private func read(into r: inout RawData, start: Date, end: Date, firstDay: Int, zone: TimeZone) async throws {
+    /// One month of every stream, as a part of a history of `count` days.
+    private func month(_ days: ClosedRange<Int>, firstDay: Int, count: Int, zone: TimeZone) async throws -> RawData {
+        let clock = ContinuousClock(), began = clock.now
+        let start = LocalTime.date(firstDay + days.lowerBound * 86_400, in: zone)
+        let end = LocalTime.date(firstDay + (days.upperBound + 1) * 86_400, in: zone)
+        var r = RawData(firstDay: firstDay, days: count)
+        r.dailySteps = [Double?](repeating: nil, count: count)
         let strict = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
         func local(_ d: Date) -> Int { LocalTime.seconds(d, in: zone) }
+
+        // The two slow streams run side by side with the rest.
+        async let heartRate = heartRates(predicate: strict, zone: zone)
+        async let hrv = hrvWindows(predicate: strict, zone: zone)
 
         // Sleep stages, every source: the engine picks one source per night.
         let sleep = try await HKSampleQueryDescriptor(
@@ -78,16 +116,13 @@ final class HealthReader: @unchecked Sendable {
             r.sleep.append(.init(start: local(s.startDate), end: local(s.endDate), stage: stage, source: Self.sourceID(s)))
         }
 
-        r.heartRate += try await heartRates(start: start, end: end, zone: zone)
-        r.hrv += try await hrvWindows(predicate: strict, zone: zone)
-
         let bpm = HKUnit.count().unitDivided(by: .minute())
-        r.restingHeartRate += try await values(.restingHeartRate, unit: bpm, predicate: strict, zone: zone)
-        r.respiratory += try await values(.respiratoryRate, unit: bpm, predicate: strict, zone: zone)
-        r.spo2 += try await values(.oxygenSaturation, unit: .percent(), predicate: strict, zone: zone)
-        r.wristTemperature += try await values(.appleSleepingWristTemperature, unit: .degreeCelsius(), predicate: strict, zone: zone)
-        r.vo2Max += try await values(.vo2Max, unit: HKUnit(from: "ml/kg*min"), predicate: strict, zone: zone)
-        r.bodyMass += try await values(.bodyMass, unit: .gramUnit(with: .kilo), predicate: strict, zone: zone)
+        r.restingHeartRate = try await values(.restingHeartRate, unit: bpm, predicate: strict, zone: zone)
+        r.respiratory = try await values(.respiratoryRate, unit: bpm, predicate: strict, zone: zone)
+        r.spo2 = try await values(.oxygenSaturation, unit: .percent(), predicate: strict, zone: zone)
+        r.wristTemperature = try await values(.appleSleepingWristTemperature, unit: .degreeCelsius(), predicate: strict, zone: zone)
+        r.vo2Max = try await values(.vo2Max, unit: HKUnit(from: "ml/kg*min"), predicate: strict, zone: zone)
+        r.bodyMass = try await values(.bodyMass, unit: .gramUnit(with: .kilo), predicate: strict, zone: zone)
 
         // Steps per calendar day, merged across sources by Health.
         let daily = HKStatisticsCollectionQueryDescriptor(
@@ -123,29 +158,45 @@ final class HealthReader: @unchecked Sendable {
                                     hrMax: stats?.maximumQuantity()?.doubleValue(for: bpm),
                                     zones: nil))
         }
+
+        r.heartRate = try await heartRate
+        r.hrv = try await hrv
+        let took = clock.now - began
+        let seconds = Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18
+        log.notice("days \(days.lowerBound)-\(days.upperBound): \(r.heartRate.count) heart rate, \(r.hrv.count) HRV in \(seconds, format: .fixed(precision: 1)) s")
+        return r
     }
 
     // MARK: heart rate, point by point
 
-    func heartRates(start: Date, end: Date, zone: TimeZone) async throws -> [RawData.HeartRate] {
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+    /// Every heart-rate value in the range (5 seconds apart inside workouts). Only the samples Health marked as
+    /// taken while still carry a motion flag (1), found with a second, small query; the rest get 0. Asking the
+    /// series query for each value's sample instead is what made the first version slow.
+    func heartRates(predicate: NSPredicate, zone: TimeZone) async throws -> [RawData.HeartRate] {
+        let stillPredicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            predicate,
+            HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyHeartRateMotionContext, operatorType: .equalTo,
+                                        value: NSNumber(value: HKHeartRateMotionContext.sedentary.rawValue))
+        ])
+        let still = try await HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: HKQuantityType(.heartRate), predicate: stillPredicate)],
+            sortDescriptors: []).result(for: store)
+        let stillStarts = Set(still.map(\.startDate.timeIntervalSinceReferenceDate))
         let unit = HKUnit.count().unitDivided(by: .minute())
         let box = Collector<RawData.HeartRate>()
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             let query = HKQuantitySeriesSampleQuery(quantityType: HKQuantityType(.heartRate), predicate: predicate) {
-                _, quantity, interval, sample, done, error in
+                _, quantity, interval, _, done, error in
                 if let error {
                     box.finish { continuation.resume(throwing: error) }
                     return
                 }
                 if let quantity, let interval {
-                    // Motion context: 1 still (sedentary), 2 active, 0 not set; -1 when the sample has none.
-                    let motion = (sample?.metadata?[HKMetadataKeyHeartRateMotionContext] as? NSNumber)?.intValue ?? -1
+                    let motion = stillStarts.contains(interval.start.timeIntervalSinceReferenceDate) ? 1 : 0
                     box.append(.init(time: LocalTime.seconds(interval.start, in: zone), bpm: quantity.doubleValue(for: unit), motion: motion))
                 }
                 if done { box.finish { continuation.resume() } }
             }
-            query.includeSample = true
             store.execute(query)
         }
         return box.items
@@ -164,8 +215,8 @@ final class HealthReader: @unchecked Sendable {
         for case let s as HKHeartbeatSeriesSample in series {
             byStart[Int(s.startDate.timeIntervalSince1970), default: []].append(s)
         }
-        var out: [RawData.HRVWindow] = []
-        for v in sdnn {
+        // Each window with the beat series recorded with it (same start and end within 2 seconds), if any.
+        let windows: [(HKQuantitySample, HKHeartbeatSeriesSample?)] = sdnn.map { v in
             let key = Int(v.startDate.timeIntervalSince1970)
             var match: HKHeartbeatSeriesSample?
             for k in (key - 2)...(key + 2) {
@@ -173,11 +224,35 @@ final class HealthReader: @unchecked Sendable {
                     match = s
                 }
             }
-            let beats = match == nil ? [] : try await self.beats(match!)
-            out.append(BeatSeries.window(start: LocalTime.seconds(v.startDate, in: zone), end: LocalTime.seconds(v.endDate, in: zone),
-                                         sdnn: v.quantity.doubleValue(for: .secondUnit(with: .milli)), beats: beats))
+            return (v, match)
         }
-        return out
+        // The beat series, a few queries at a time.
+        var beats = [[BeatSeries.Beat]](repeating: [], count: windows.count)
+        try await withThrowingTaskGroup(of: (Int, [BeatSeries.Beat]).self) { group in
+            var next = 0
+            func nextWithSeries() -> Int? {
+                while next < windows.count {
+                    defer { next += 1 }
+                    if windows[next].1 != nil { return next }
+                }
+                return nil
+            }
+            for _ in 0..<Self.parallelBeatSeries {
+                guard let i = nextWithSeries(), let s = windows[i].1 else { break }
+                group.addTask { (i, try await self.beats(s)) }
+            }
+            while let (i, b) = try await group.next() {
+                beats[i] = b
+                if let j = nextWithSeries(), let s = windows[j].1 {
+                    group.addTask { (j, try await self.beats(s)) }
+                }
+            }
+        }
+        return windows.indices.map { i in
+            let v = windows[i].0
+            return BeatSeries.window(start: LocalTime.seconds(v.startDate, in: zone), end: LocalTime.seconds(v.endDate, in: zone),
+                                     sdnn: v.quantity.doubleValue(for: .secondUnit(with: .milli)), beats: beats[i])
+        }
     }
 
     func beats(_ series: HKHeartbeatSeriesSample) async throws -> [BeatSeries.Beat] {
@@ -275,5 +350,25 @@ final class Collector<T>: @unchecked Sendable {
     var items: [T] {
         lock.lock(); defer { lock.unlock() }
         return list
+    }
+}
+
+extension RawData {
+    /// Adds the streams of `part`, a piece of the same history read on its own.
+    mutating func append(_ part: RawData) {
+        sleep += part.sleep
+        heartRate += part.heartRate
+        hrv += part.hrv
+        respiratory += part.respiratory
+        spo2 += part.spo2
+        wristTemperature += part.wristTemperature
+        restingHeartRate += part.restingHeartRate
+        vo2Max += part.vo2Max
+        bodyMass += part.bodyMass
+        intradaySteps += part.intradaySteps
+        workouts += part.workouts
+        for (d, value) in part.dailySteps.enumerated() where value != nil && d < dailySteps.count {
+            dailySteps[d] = value
+        }
     }
 }

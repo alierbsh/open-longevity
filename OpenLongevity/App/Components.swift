@@ -67,9 +67,18 @@ struct StatusBanner: View {
         case .idle:
             EmptyView()
         case .reading:
-            HStack(spacing: 10) {
-                ProgressView()
-                Text(model.tr ? "Geçmiş okunuyor; ilk seferde birkaç dakika sürebilir." : "Reading your history; the first time can take a few minutes.")
+            VStack(alignment: .leading, spacing: 6) {
+                if let share = model.progress {
+                    let percent = Int((share * 100).rounded())
+                    ProgressView(value: share)
+                        .tint(Theme.purpleLight)
+                    Text(model.tr ? "Geçmiş okunuyor · %\(percent)" : "Reading your history · \(percent)%")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.soft)
+                } else {
+                    ProgressView()
+                }
+                Text(model.tr ? "İlk seferde birkaç dakika sürebilir; uygulama açık kalsın." : "The first time can take a few minutes; keep the app open.")
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
             }
