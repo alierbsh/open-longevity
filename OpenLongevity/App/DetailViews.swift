@@ -435,12 +435,6 @@ struct EveningChartView: View {
                     }
                 }
                 .stroke(Theme.label, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                ForEach(chart.points.indices, id: \.self) { i in
-                    if chart.points[i].count == 2, let hi = chart.bandHigh, chart.points[i][1] > hi {
-                        Circle().fill(Theme.attention).frame(width: 6, height: 6)
-                            .position(x: chart.points[i][0] * w, y: y(chart.points[i][1]))
-                    }
-                }
                 // Sleep begins at the right edge.
                 Rectangle().fill(Theme.sleep.opacity(0.7)).frame(width: 2, height: h).offset(x: w - 1)
                 if chart.labels.count == 3 {

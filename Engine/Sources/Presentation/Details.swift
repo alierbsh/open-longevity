@@ -562,8 +562,9 @@ public struct Details: Sendable, Codable {
             let length = Double(e.wake - e.onset)
             func at(_ t: Int) -> Double { min(max(Double(t - e.onset) / length, 0), 1) }
             blocks = shown.map { Block(stage: $0.stage, from: at($0.start), to: at($0.end)) }
-            var t = ((e.onset + 1800) / 3600 + 1) * 3600
-            while t < e.wake - 1800 {
+            // Whole hours at least an hour from onset and wake, so their labels stay clear of the ends' labels.
+            var t = ((e.onset + 3600 + 3599) / 3600) * 3600
+            while t <= e.wake - 3600 {
                 ticks.append(Tick(at: at(t), label: Format.clock(t)))
                 t += 7200
             }
