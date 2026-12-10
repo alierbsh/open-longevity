@@ -1,0 +1,80 @@
+name: OpenLongevity
+options:
+  bundleIdPrefix: io.github.alierbsh
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "26.0"
+# Signing team: copy Local.xcconfig.example to Local.xcconfig and put your team ID in it (not committed).
+configFiles:
+  Debug: Local.xcconfig
+  Release: Local.xcconfig
+packages:
+  Engine:
+    path: ../Engine
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  OpenLongevity:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - target: OpenLongevityWidget
+      - package: Engine
+        products: [Engine, Presentation, Sync, SyntheticHealth]
+    entitlements:
+      path: App/OpenLongevity.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
+        com.apple.developer.healthkit.background-delivery: true
+        com.apple.security.application-groups: [group.io.github.alierbsh.openlongevity]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Open Longevity
+        CFBundleLocalizations: [en, tr]
+        NSHealthShareUsageDescription: Open Longevity reads heart rate, HRV, sleep, workouts, steps and VO2 max to work out recovery, sleep, load and long-term estimates on this phone. Nothing leaves the phone.
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.alierbsh.openlongevity
+        TARGETED_DEVICE_FAMILY: "1"
+  OpenLongevityWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Shared]
+    dependencies:
+      - package: Engine
+        products: [Engine, Presentation, Sync]
+    entitlements:
+      path: Widget/OpenLongevityWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.alierbsh.openlongevity]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Open Longevity
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.alierbsh.openlongevity.widget
+        TARGETED_DEVICE_FAMILY: "1"
+schemes:
+  # Runs the optimised build: the engine reads a year of Health data, which a debug build does slowly.
+  OpenLongevity:
+    build:
+      targets:
+        OpenLongevity: all
+        OpenLongevityWidget: all
+    run:
+      config: Release
+    archive:
+      config: Release

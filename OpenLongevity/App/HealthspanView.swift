@@ -1,0 +1,184 @@
+import Presentation
+import SwiftUI
+
+struct HealthspanView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        Screen(model.tr ? "Uzun vade" : "Healthspan") {
+            if let page = model.board?.healthspan {
+                Hero(page: page)
+                Caption(text: page.contributionsTitle).padding(.top, 6)
+                Card {
+                    ForEach(Array(page.contributions.enumerated()), id: \.offset) { i, c in
+                        ContributionRow(c: c)
+                        if i < page.contributions.count - 1 { Divider().overlay(Theme.line) }
+                    }
+                }
+                if let direction = page.direction {
+                    Caption(text: page.directionTitle).padding(.top, 6)
+                    Card {
+                        HStack(spacing: 8) {
+                            Text(direction)
+                                .font(.caption.weight(.heavy))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Theme.purple.opacity(0.18), in: Capsule())
+                                .overlay(Capsule().stroke(Theme.purple.opacity(0.4), lineWidth: 1))
+                                .foregroundStyle(Theme.purpleText)
+                            if let detail = page.directionDetail {
+                                Text(detail).font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
+                            }
+                        }
+                    }
+                }
+                if page.value != nil {
+                    Caption(text: page.changesTitle).padding(.top, 6)
+                    if page.changes.isEmpty {
+                        Card { Text(page.noChange ?? "").font(.footnote).foregroundStyle(Theme.soft) }
+                    } else {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            ForEach(page.changes, id: \.title) { ChangeCardView(card: $0) }
+                        }
+                    }
+                    Text(page.footnote).font(.caption).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+            }
+        }
+    }
+}
+
+private struct Hero: View {
+    let page: HealthspanPage
+
+    var body: some View {
+        Card(glow: Theme.purple) {
+            Caption(text: page.heading)
+            if let value = page.value {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    BigNumber(text: value, size: 60)
+                    Text(page.label ?? "").font(.title3.weight(.heavy)).foregroundStyle(Theme.label)
+                }
+                if let range = page.range {
+                    Text(range).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.soft)
+                }
+                if let difference = page.difference {
+                    Text(difference).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.purpleText)
+                }
+                if let position = page.position {
+                    AxisStrip(position: position).frame(height: 32).padding(.top, 8)
+                    HStack {
+                        Text(page.axisFavor)
+                        Spacer()
+                        Text("0")
+                        Spacer()
+                        Text(page.axisAgainst)
+                    }
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Theme.secondary)
+                }
+                if let note = page.ageNote {
+                    Text(note).font(.footnote).foregroundStyle(Theme.soft)
+                }
+            } else {
+                Text(page.sentence).font(.body.weight(.semibold)).foregroundStyle(Theme.label)
+            }
+            Text(page.status).font(.footnote).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Years in the person's favour run left, against them right; four years each side, zero in the middle.
+private struct AxisStrip: View {
+    let position: HealthspanPage.Position
+    static let span = 4.0
+
+    func x(_ favor: Double, _ width: CGFloat) -> CGFloat {
+        CGFloat(0.5 - min(max(favor, -Self.span), Self.span) / Self.span / 2) * width
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, mid = g.size.height / 2
+            ZStack(alignment: .topLeading) {
+                Capsule()
+                    .fill(LinearGradient(colors: [Theme.purple.opacity(0.35), Theme.track, Theme.attention.opacity(0.3)],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(width: w, height: 8)
+                    .offset(y: mid - 4)
+                let left = x(position.high, w), right = x(position.low, w)
+                Capsule()
+                    .fill(Theme.purpleLight.opacity(0.7))
+                    .frame(width: max(right - left, 6), height: 18)
+                    .offset(x: left, y: mid - 9)
+                Rectangle().fill(Color.white.opacity(0.5)).frame(width: 2, height: 28).offset(x: w / 2 - 1, y: mid - 14)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 22, height: 22)
+                    .shadow(color: .white.opacity(0.7), radius: 8)
+                    .offset(x: x(position.estimate, w) - 11, y: mid - 11)
+            }
+        }
+    }
+}
+
+private struct ContributionRow: View {
+    let c: HealthspanPage.Contribution
+
+    var color: Color {
+        guard let y = c.years, y != 0 else { return Theme.secondary }
+        return y > 0 ? Theme.purpleText : Theme.attentionText
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(c.name).font(.subheadline.weight(.bold)).foregroundStyle(Theme.label)
+                Spacer()
+                Text(c.text).font(.subheadline.weight(.heavy)).monospacedDigit().foregroundStyle(color)
+            }
+            GeometryReader { g in
+                let w = g.size.width, y = c.years ?? 0
+                let length = CGFloat(min(abs(y), 1)) * w / 2
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(Theme.track).frame(height: 2).offset(y: 5)
+                    Rectangle().fill(Color.white.opacity(0.25)).frame(width: 1, height: 12).offset(x: w / 2)
+                    Capsule()
+                        .fill(y > 0 ? Theme.purpleLight : (y < 0 ? Theme.attention : Theme.secondary))
+                        .frame(width: max(length, 3), height: 8)
+                        .offset(x: y > 0 ? w / 2 - length : w / 2, y: 2)
+                }
+            }
+            .frame(height: 12)
+            if let d = c.definition {
+                Text(d).font(.caption).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct ChangeCardView: View {
+    let card: HealthspanPage.ChangeCard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            BigNumber(text: card.value, size: 28, color: Theme.purpleText)
+            Text(card.label).font(.caption.weight(.bold)).foregroundStyle(Theme.secondary)
+            Text(card.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.label).padding(.top, 6)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(card.detail).font(.caption).foregroundStyle(Theme.secondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
+        .padding(14)
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(Theme.card)
+                .overlay(RadialGradient(colors: [Theme.purple.opacity(0.18), .clear], center: .topLeading, startRadius: 0, endRadius: 160)
+                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.line, lineWidth: 1))
+    }
+}

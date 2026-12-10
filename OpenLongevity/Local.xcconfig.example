@@ -1,0 +1,2 @@
+// Copy to Local.xcconfig (not committed) and put your Apple Developer team ID here.
+DEVELOPMENT_TEAM = YOURTEAMID

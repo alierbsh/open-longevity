@@ -1,0 +1,2 @@
+/* The Health permission sheet, in English. */
+"NSHealthShareUsageDescription" = "Open Longevity reads heart rate, HRV, sleep, workouts, steps and VO2 max to work out recovery, sleep, load and long-term estimates on this phone. Nothing leaves the phone.";

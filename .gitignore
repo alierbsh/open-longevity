@@ -31,3 +31,9 @@ Probe/App/Info.plist
 Probe/App/OLProbe.entitlements
 Probe/Widget/Info.plist
 Probe/Widget/OLProbeWidget.entitlements
+OpenLongevity/OpenLongevity.xcodeproj/
+OpenLongevity/App/Info.plist
+OpenLongevity/App/OpenLongevity.entitlements
+OpenLongevity/Widget/Info.plist
+OpenLongevity/Widget/OpenLongevityWidget.entitlements
+OpenLongevity/Local.xcconfig
