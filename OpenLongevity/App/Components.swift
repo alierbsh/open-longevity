@@ -177,6 +177,7 @@ struct Screen<Content: View>: View {
     let days: Bool
     let content: Content
     @State private var settings = false
+    @State private var path = NavigationPath()
     @Namespace private var zoom
 
     init(_ title: String, subtitle: String? = nil, days: Bool = false, @ViewBuilder _ content: () -> Content) {
@@ -187,7 +188,7 @@ struct Screen<Content: View>: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     header
@@ -210,6 +211,10 @@ struct Screen<Content: View>: View {
             }
             .navigationDestination(for: PlainDetail.self) { DetailView(kind: $0.kind) }
         }
+        .task {
+            // The README's pictures: a page over Today.
+            if days, let kind = ScreenshotMode.detail, path.isEmpty { path.append(PlainDetail(kind: kind)) }
+        }
     }
 
     var header: some View {
@@ -223,7 +228,7 @@ struct Screen<Content: View>: View {
                     .contentTransition(.numericText())
             }
             Spacer(minLength: 8)
-            DemoBadge().padding(.bottom, 8)
+            if !ScreenshotMode.on { DemoBadge().padding(.bottom, 8) }
             if days { DayPill().padding(.bottom, 2) }
             Button { settings = true } label: {
                 Image(systemName: "slider.horizontal.3")

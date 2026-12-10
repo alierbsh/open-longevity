@@ -1,0 +1,73 @@
+name: Screenshots
+
+# The README's pictures: the app on a simulator with its sample data (a synthetic person, never anyone's Health
+# data), each screen in English and Turkish, and a short recording of Today opening. Run by hand; the pictures
+# come back as an artifact.
+on:
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen
+      - name: Generate the project
+        working-directory: OpenLongevity
+        run: |
+          printf 'DEVELOPMENT_TEAM =\n' > Local.xcconfig
+          xcodegen generate
+      - name: Build for the simulator
+        working-directory: OpenLongevity
+        run: |
+          set -o pipefail
+          xcodebuild -project OpenLongevity.xcodeproj -scheme OpenLongevity -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Shoot
+        working-directory: OpenLongevity
+        run: |
+          set -x
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = [d for runtime, ds in json.load(sys.stdin)["devices"].items() if "iOS" in runtime for d in ds]
+          for name in ("iPhone 17 Pro", "iPhone 16 Pro", "iPhone 17", "iPhone 16"):
+              found = [d for d in devices if d["name"] == name]
+              if found:
+                  print(found[-1]["udid"]); break
+          ')
+          test -n "$UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          APP=DerivedData/Build/Products/Debug-iphonesimulator/OpenLongevity.app
+          xcrun simctl install "$UDID" "$APP"
+          ID=io.github.alierbsh.openlongevity
+          mkdir -p shots
+          for lang in en tr; do
+            for screen in today recovery sleep load daytime vitals trends healthspan calm; do
+              xcrun simctl launch --terminate-running-process "$UDID" $ID -OLScreen $screen -AppleLanguages "($lang)"
+              sleep 14
+              xcrun simctl io "$UDID" screenshot "shots/$screen-$lang.png"
+            done
+          done
+          # Today opening: the arc draws in and the dot slides to its place.
+          xcrun simctl terminate "$UDID" $ID || true
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force shots/today-en.mp4 &
+          REC=$!
+          sleep 2
+          xcrun simctl launch "$UDID" $ID -OLScreen today -AppleLanguages "(en)"
+          sleep 12
+          kill -INT $REC
+          wait $REC || true
+          ls -la shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: OpenLongevity/shots

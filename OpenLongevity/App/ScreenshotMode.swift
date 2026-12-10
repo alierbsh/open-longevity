@@ -1,0 +1,30 @@
+import Foundation
+
+/// The README's pictures, taken on a simulator (the Screenshots workflow): `-OLScreen today` opens the app on sample
+/// data, without the first-run pages, on that screen: today, recovery, sleep, load, daytime, vitals, trends,
+/// healthspan, or calm (Today in the calm view). Only the launch argument turns it on; nothing is saved.
+enum ScreenshotMode {
+    static let screen: String? = UserDefaults.standard.string(forKey: "OLScreen")
+    static var on: Bool { screen != nil }
+
+    /// The tab the screen is on: 0 Today, 1 Trends, 2 Healthspan.
+    static var tab: Int {
+        switch screen {
+        case "trends": return 1
+        case "healthspan": return 2
+        default: return 0
+        }
+    }
+
+    /// The page to open over Today.
+    static var detail: DetailKind? {
+        switch screen {
+        case "recovery": return .recovery
+        case "sleep": return .sleep
+        case "load": return .load
+        case "daytime": return .daytime
+        case "vitals": return .vitals
+        default: return nil
+        }
+    }
+}

@@ -50,10 +50,11 @@ final class AppModel: ObservableObject {
         // The language the app runs in: Turkish or English, as the phone (or its per-app setting) asks.
         lang = Bundle.main.preferredLocalizations.first?.hasPrefix("tr") == true ? .tr : .en
         let saved = Source(rawValue: UserDefaults.standard.string(forKey: "source") ?? "") ?? .demo
-        source = saved
+        // The README's pictures: sample data only, straight to the screen asked for.
+        source = ScreenshotMode.on ? .demo : saved
         profile = Profile(age: 30, female: false)
-        onboarded = UserDefaults.standard.bool(forKey: "onboarded") || saved == .health
-        calm = UserDefaults.standard.bool(forKey: "calm")
+        onboarded = UserDefaults.standard.bool(forKey: "onboarded") || saved == .health || ScreenshotMode.on
+        calm = ScreenshotMode.on ? ScreenshotMode.screen == "calm" : UserDefaults.standard.bool(forKey: "calm")
     }
 
     // MARK: earlier days
