@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import WidgetKit
 
 /// Health wakes the app when new samples arrive, but only while the phone is unlocked (the probe of
 /// 10 December 2026: 117 wakes in 13 hours, none while locked). Observer queries must be registered on
@@ -22,6 +23,13 @@ final class BackgroundUpdates: @unchecked Sendable {
     func start(onWake: @escaping @Sendable () async -> Void) {
         guard !started, HKHealthStore.isHealthDataAvailable() else { return }
         started = true
+        // New steps only refresh the Steps widget (it reads Health itself); no update of the app's numbers.
+        let steps = HKQuantityType(.stepCount)
+        store.enableBackgroundDelivery(for: steps, frequency: .hourly) { _, _ in }
+        store.execute(HKObserverQuery(sampleType: steps, predicate: nil) { _, done, error in
+            if error == nil { WidgetCenter.shared.reloadTimelines(ofKind: "OpenLongevity.steps") }
+            done()
+        })
         for (type, frequency) in Self.watched {
             store.enableBackgroundDelivery(for: type, frequency: frequency) { _, _ in }
             let query = HKObserverQuery(sampleType: type, predicate: nil) { _, done, error in

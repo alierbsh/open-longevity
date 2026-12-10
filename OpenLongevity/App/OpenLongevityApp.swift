@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct OpenLongevityApp: App {
@@ -21,7 +22,10 @@ struct OpenLongevityApp: App {
                 }
                 .task { await model.load() }
                 .onChange(of: phase) { _, now in
-                    if now == .active { Task { await model.refresh() } }
+                    guard now == .active else { return }
+                    // The Steps widget reads Health itself; the app being open is a good moment for it.
+                    WidgetCenter.shared.reloadTimelines(ofKind: "OpenLongevity.steps")
+                    Task { await model.refresh() }
                 }
         }
     }

@@ -4,8 +4,8 @@ import SwiftUI
 import Sync
 import WidgetKit
 
-/// The widgets never read Health (it cannot be read while the phone is locked): they show the glance the
-/// app wrote after its last update. Layout follows the design's widget page (B_Widgets).
+/// These widgets show the glance the app wrote after its last update (Health cannot be read while the phone is
+/// locked); only Steps reads Health itself, to stay current. Layout follows the design's widget page (B_Widgets).
 
 // MARK: - Widgets
 
@@ -13,6 +13,7 @@ import WidgetKit
 struct OpenLongevityWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
+        StepsWidget()
         SleepWidget()
         LoadWidget()
         HealthspanWidget()
@@ -41,7 +42,7 @@ struct SleepWidget: Widget {
         }
         .configurationDisplayName(tr ? "Uyku" : "Sleep")
         .description(tr ? "Dün gecenin uykusu, tipik gecene göre." : "Last night's sleep against your typical night.")
-        .supportedFamilies([.systemSmall, .accessoryCircular])
+        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
 }
@@ -54,7 +55,7 @@ struct LoadWidget: Widget {
         }
         .configurationDisplayName(tr ? "Yük" : "Load")
         .description(tr ? "Son 7 günün yükü, gün gün." : "The last 7 days' load, day by day.")
-        .supportedFamilies([.systemSmall])
+        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
 }
@@ -67,7 +68,7 @@ struct HealthspanWidget: Widget {
         }
         .configurationDisplayName(tr ? "Uzun vade" : "Healthspan")
         .description(tr ? "Sağlık yaşın ve aralığı." : "Your health age and its range.")
-        .supportedFamilies([.systemSmall])
+        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
 }
@@ -291,6 +292,11 @@ struct SleepWidgetView: View {
                     Text(g?.sleepText ?? "–").font(.system(size: 17, weight: .heavy)).monospacedDigit().privacySensitive()
                 }
             }
+        case .accessoryRectangular:
+            AccessoryLines(caption: lang == .tr ? "Uyku" : "Sleep", value: g?.sleepText, detail: g?.sleepDetail(lang))
+        case .accessoryInline:
+            Text("\(Image(systemName: "moon.fill")) \(g?.sleepText ?? "–")\(g?.sleepDetail(lang).map { " · " + $0 } ?? "")")
+                .privacySensitive()
         default:
             VStack(alignment: .leading, spacing: 0) {
                 WidgetCaption(text: lang == .tr ? "Uyku" : "Sleep", lang: lang)
@@ -309,12 +315,37 @@ struct SleepWidgetView: View {
 // MARK: - Load
 
 struct LoadWidgetView: View {
+    @Environment(\.widgetFamily) private var family
     let entry: GlanceEntry
 
     var g: Glance? { entry.glance }
     var lang: Language { widgetLanguage(g) }
 
     var body: some View {
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 1) {
+                    Image(systemName: "flame.fill").font(.system(size: 13, weight: .semibold))
+                    Text(g?.loadText(lang) ?? "–").font(.system(size: 17, weight: .heavy)).monospacedDigit()
+                        .minimumScaleFactor(0.6).privacySensitive()
+                }
+            }
+            .containerBackground(for: .widget) { Color.clear }
+        case .accessoryRectangular:
+            AccessoryLines(caption: lang == .tr ? "Yük · 7 gün" : "Load · 7 days", value: g?.loadText(lang), detail: g?.loadDetail(lang))
+                .containerBackground(for: .widget) { Color.clear }
+        case .accessoryInline:
+            Text("\(Image(systemName: "flame.fill")) \(lang == .tr ? "Yük" : "Load") \(g?.loadText(lang) ?? "–")\(g?.loadDetail(lang).map { " · " + $0 } ?? "")")
+                .privacySensitive()
+                .containerBackground(for: .widget) { Color.clear }
+        default:
+            small
+        }
+    }
+
+    var small: some View {
         VStack(alignment: .leading, spacing: 0) {
             WidgetCaption(text: lang == .tr ? "Yük · 7 gün" : "Load · 7 days", lang: lang)
             WidgetNumber(text: g?.loadText(lang) ?? "–", size: 38).padding(.top, 6).privacySensitive()
@@ -340,6 +371,7 @@ struct LoadWidgetView: View {
 // MARK: - Healthspan
 
 struct HealthspanWidgetView: View {
+    @Environment(\.widgetFamily) private var family
     let entry: GlanceEntry
 
     var g: Glance? { entry.glance }
@@ -348,6 +380,30 @@ struct HealthspanWidgetView: View {
 
     var body: some View {
         let text = g?.healthAgeText(lang)
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    Image(systemName: "hourglass").font(.system(size: 12, weight: .semibold))
+                    Text(text?.value ?? "–").font(.system(size: 16, weight: .heavy)).monospacedDigit()
+                        .minimumScaleFactor(0.6).privacySensitive()
+                }
+            }
+            .containerBackground(for: .widget) { Color.clear }
+        case .accessoryRectangular:
+            AccessoryLines(caption: tr ? "Uzun vade" : "Healthspan", value: text.map { $0.value + " " + $0.label }, detail: text?.range)
+                .containerBackground(for: .widget) { Color.clear }
+        case .accessoryInline:
+            Text("\(Image(systemName: "hourglass")) \(text.map { $0.label + " " + $0.value } ?? (tr ? "Uzun vade" : "Healthspan"))")
+                .privacySensitive()
+                .containerBackground(for: .widget) { Color.clear }
+        default:
+            small(text)
+        }
+    }
+
+    func small(_ text: (value: String, label: String, range: String?)?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             WidgetCaption(text: tr ? "Uzun vade" : "Healthspan", lang: lang)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -372,6 +428,25 @@ struct HealthspanWidgetView: View {
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .containerBackground(for: .widget) { WidgetGlow(color: Theme.purple, center: UnitPoint(x: 0.15, y: 0.15), opacity: 0.22) }
+    }
+}
+
+/// The lock screen's rectangle: a caption, the value, one line under it.
+struct AccessoryLines: View {
+    let caption: String
+    let value: String?
+    let detail: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(caption).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            Text(value ?? "–").font(.system(size: 21, weight: .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                .privacySensitive()
+            if let detail {
+                Text(detail).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8).privacySensitive()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

@@ -56,15 +56,19 @@ targets:
     dependencies:
       - package: Engine
         products: [Engine, Presentation, Sync]
+    # Steps reads Health itself (the app's permission covers its extensions) to stay current.
     entitlements:
       path: Widget/OpenLongevityWidget.entitlements
       properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
         com.apple.security.application-groups: [group.io.github.alierbsh.openlongevity]
     info:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Open Longevity
         CFBundleLocalizations: [en, tr]
+        NSHealthShareUsageDescription: Open Longevity reads heart rate, HRV, sleep, workouts, steps and VO2 max to work out recovery, sleep, load and long-term estimates on this phone. Nothing leaves the phone.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

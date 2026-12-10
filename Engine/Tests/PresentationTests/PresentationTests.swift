@@ -701,3 +701,38 @@ final class DetailsTests: XCTestCase {
         XCTAssertEqual(early.nights.prefix(70).filter { $0 != .none }.count, 0)
     }
 }
+
+final class StepsGlanceTests: XCTestCase {
+    /// 28 days walking 100 steps an hour from 08:00 to 20:00; today 50 an hour so far, read at 14:30.
+    func testUsualByThisTimeOfDay() {
+        let day: [Double?] = (0..<24).map { (8...20).contains($0) ? 100 : nil }
+        let today: [Double?] = (0...14).map { _ in 50 }
+        let now = 200 * 86_400 + 14 * 3600 + 30 * 60
+        let s = StepsGlance(hours: Array(repeating: day, count: 28).flatMap { $0 } + today, now: now)
+        XCTAssertEqual(s.count, 750)
+        XCTAssertEqual(s.usualByNow, 650)
+        XCTAssertEqual(s.usualDay, 1300)
+        XCTAssertEqual(s.week, [1300, 1300, 1300, 1300, 1300, 1300, 750])
+        XCTAssertEqual(s.countText(.tr), "750")
+        XCTAssertEqual(s.detail(.tr), "bu saate kadar alışılmış 650")
+        XCTAssertEqual(s.detail(.en), "usual by now 650")
+        XCTAssertEqual(s.dayShare ?? 0, 750 / 1300, accuracy: 1e-9)
+        XCTAssertEqual(s.readText(now: now + 600, .tr), "14:30")
+        XCTAssertEqual(s.readText(now: now + 86_400, .en), "yesterday 14:30")
+        XCTAssertEqual(s.dayLabels(.tr).last, "bugün")
+    }
+
+    /// Fewer than seven days with steps: no usual yet, and big counts grouped.
+    func testShortHistory() {
+        let day: [Double?] = (0..<24).map { $0 == 10 ? 2_000 : nil }
+        let s = StepsGlance(hours: Array(repeating: day, count: 5).flatMap { $0 } + [nil, nil, 12_480], now: 50 * 86_400 + 2 * 3600)
+        XCTAssertNil(s.usualByNow)
+        XCTAssertNil(s.usualDay)
+        XCTAssertEqual(s.count, 12_480)
+        XCTAssertEqual(s.countText(.tr), "12.480")
+        XCTAssertEqual(s.week, [nil, 2000, 2000, 2000, 2000, 2000, 12_480])
+        XCTAssertEqual(s.detail(.tr), "alışılmış 7 günde oluşur")
+        let copy = try? JSONDecoder().decode(StepsGlance.self, from: JSONEncoder().encode(s))
+        XCTAssertEqual(copy, s)
+    }
+}
