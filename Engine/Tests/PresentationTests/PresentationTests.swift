@@ -530,3 +530,90 @@ final class TrendsChartsTests: XCTestCase {
         XCTAssertEqual(tr.first?.favorable, false)
     }
 }
+
+/// The pages behind Today's cards on a synthetic history.
+final class DetailsTests: XCTestCase {
+    static func details(_ lang: Language) throws -> Details {
+        let raw = TodayCardsTests.person.raw, p = TodayCardsTests.pipeline
+        let s = p.snapshot(on: 199, direction: false)
+        let start = raw.firstDay + 199 * 86_400
+        let e = try XCTUnwrap(p.nights.main[199])
+        let stages = Nights.stages(raw, of: e)
+        let day = raw.workouts.filter { $0.end > start && $0.start < start + 86_400 }
+        let t = Today(s, firstDay: raw.firstDay, updatedAt: start + 16 * 3600, workouts: day, stages: stages, lang)
+        let trends = TrendsPage(Effects.compute(Effects.Inputs(p, workouts: raw.workouts, firstDay: raw.firstDay), end: 199, shifts: 20),
+                                pipeline: p, day: 199, monitor: s.monitor, todayStart: start, lang)
+        return Details(p, snapshot: s, today: t, trends: trends, firstDay: raw.firstDay, day: 199, workouts: raw.workouts,
+                       stages: stages, night: Nights.curve(raw, of: e), updatedAt: start + 16 * 3600, lang)
+    }
+
+    func testOvernightHeartRate() throws {
+        let raw = TodayCardsTests.person.raw
+        let e = try XCTUnwrap(TodayCardsTests.pipeline.nights.main[199])
+        let c = try XCTUnwrap(Nights.curve(raw, of: e))
+        XCTAssertGreaterThan(c.points.count, 50)
+        XCTAssertTrue(c.points.allSatisfy { $0.minute > 0 && $0.minute < Double(e.wake - e.onset) / 60 })
+        XCTAssertLessThanOrEqual(c.lowest, c.mean)
+        XCTAssertTrue((e.onset...e.wake).contains(c.lowestAt))
+    }
+
+    func testRecovery() throws {
+        let r = try Self.details(.tr).recovery
+        XCTAssertEqual(r.title, "Toparlanma")
+        XCTAssertEqual(r.subtitle, "Bu sabah · dün gecenin ana uykusundan")
+        XCTAssertTrue(r.evidence.hasSuffix(" alışılmış aralığında"))
+        XCTAssertEqual(r.inputs.map(\.name).count, 4)
+        XCTAssertTrue(r.inputs.allSatisfy { $0.series.points.count == 14 })
+        XCTAssertTrue(r.inputs.allSatisfy { $0.series.points.compactMap { $0 }.allSatisfy { (0...1).contains($0) } })
+        let night = try XCTUnwrap(r.night)
+        XCTAssertTrue(night.summary.contains(" atım/dk ortalama · en düşük "))
+        XCTAssertTrue(night.points.allSatisfy { (0...1).contains($0[0]) && (0...1).contains($0[1]) })
+        XCTAssertFalse(night.deep.isEmpty)
+        XCTAssertEqual(r.sleepBars.count, 7)
+        XCTAssertEqual(Set(r.dayLabels).count, 7)
+        XCTAssertEqual(r.month.points.count, 30)
+        XCTAssertEqual(r.facts.first?.label, "kişisel aralık")
+    }
+
+    func testSleep() throws {
+        let s = try Self.details(.tr).sleep, en = try Self.details(.en).sleep
+        XCTAssertTrue(s.subtitle.hasPrefix("Dün gece · "))
+        XCTAssertNotNil(s.duration)
+        XCTAssertTrue(["Alışılmış", "Kısa", "Uzun"].contains(s.word))
+        XCTAssertEqual(s.stageRows.map(\.name), ["Derin", "Çekirdek", "REM", "Uyanık"])
+        XCTAssertEqual(en.stageRows.map(\.name), ["Deep", "Core", "REM", "Awake"])
+        XCTAssertEqual(s.windows.count, 14)
+        XCTAssertNotNil(s.bedtime)
+        XCTAssertTrue(s.windowsNote.hasPrefix("Bu gece için yatış aralığın "))
+        XCTAssertTrue(s.windows.compactMap { $0 }.allSatisfy { $0.from < $0.to && $0.from >= 0 })
+        XCTAssertEqual(s.facts.map(\.label).prefix(2), ["uykuya dalış", "uyanış"])
+    }
+
+    func testVitalsLoadAndDaytime() throws {
+        let d = try Self.details(.tr)
+        XCTAssertEqual(d.vitals.rows.count, 6)
+        XCTAssertTrue(d.vitals.rows.allSatisfy { $0.series.points.count == 30 })
+        XCTAssertTrue(d.vitals.sentence.hasSuffix("alışılmış aralığında."))
+        XCTAssertEqual(d.load.weekWorkouts.count, 7)
+        XCTAssertEqual(d.load.weekLabels.last, "Bugün")
+        XCTAssertTrue(d.load.weekWorkouts.allSatisfy { (0...1).contains($0) })
+        XCTAssertEqual(d.load.weeks.points.count, 8)
+        XCTAssertTrue(d.load.workouts.allSatisfy { $0.meta.hasSuffix(" dk") })
+        XCTAssertEqual(d.daytime.title, "Gün içi")
+        XCTAssertNotNil(d.daytime.chart)
+        XCTAssertEqual(d.daytime.month.points.count, 30)
+        XCTAssertTrue(d.daytime.footer.hasPrefix("Bu ekran stres ölçmez."))
+        XCTAssertEqual(Details.zoneMinutes("-137:60.0|137-150:12.5|150-163:3.0|163-176:0.0|176-:0.0"), [60, 12.5, 3, 0, 0])
+        XCTAssertNil(Details.zoneMinutes("-137:0.0"))
+    }
+
+    func testSettingsCoverage() {
+        let p = TodayCardsTests.pipeline
+        let s = SettingsPage(p, firstDay: TodayCardsTests.person.raw.firstDay, day: 199, .tr)
+        XCTAssertEqual(s.nights.count, 91)
+        XCTAssertTrue(s.coverage.hasPrefix("91 gecenin "))
+        XCTAssertEqual(SettingsPage.Texts(.tr).legend, ["tam", "kısmi", "yok"])
+        let early = SettingsPage(p, firstDay: TodayCardsTests.person.raw.firstDay, day: 20, .en)
+        XCTAssertEqual(early.nights.prefix(70).filter { $0 != .none }.count, 0)
+    }
+}

@@ -126,9 +126,9 @@ final class AppModel: ObservableObject {
             let raw = SyntheticHealth(days: days, seed: 7, start: LocalTime.midnight(now) - (days - 1) * 86_400).raw
             var ledger = Ledger(firstDay: raw.firstDay, sleep: raw.sleep, age: 30)
             ledger.advance(to: days - 1, age: 30, female: false) { raw.slice($0, count: days) }
-            let stages = ledger.nights[days - 1]?.main.map { Nights.stages(raw, of: $0) }
+            let main = ledger.nights[days - 1]?.main
             return Board(ledger, profile: Profile(age: 30, female: false), day: days - 1, updatedAt: LocalTime.seconds(now),
-                         stages: stages, lang)
+                         stages: main.map { Nights.stages(raw, of: $0) }, night: main.flatMap { Nights.curve(raw, of: $0) }, lang)
         }.value
         profile = Profile(age: 30, female: false)
         self.board = board
@@ -201,9 +201,11 @@ final class AppModel: ObservableObject {
             let today = LocalTime.day(now, firstDay: ledger.firstDay, in: zone)
             let updated = LocalTime.seconds(now, in: zone)
             let done = ledger
-            let stages = today < ledger.nights.count ? ledger.nights[today]?.main.flatMap { e in latest.map { Nights.stages($0, of: e) } } : nil
+            let main = today < ledger.nights.count ? ledger.nights[today]?.main : nil
+            let stages = main.flatMap { e in latest.map { Nights.stages($0, of: e) } }
+            let night = main.flatMap { e in latest.flatMap { Nights.curve($0, of: e) } }
             let board = await Task.detached(priority: .userInitiated) {
-                Board(done, profile: profile, day: today, updatedAt: updated, stages: stages, lang)
+                Board(done, profile: profile, day: today, updatedAt: updated, stages: stages, night: night, lang)
             }.value
             self.board = board
             if let data = try? JSONEncoder().encode(board) {

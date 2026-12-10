@@ -10,11 +10,15 @@ public struct Board: Sendable, Codable {
     public let glance: Glance
     /// The first run's last page: how much history there was and which parts are ready.
     public let preparation: Preparation?
+    /// The pages behind Today's cards.
+    public let details: Details
+    public let settings: SettingsPage
 
     /// `updatedAt` is the engine-clock time of the update; `shifts` the permutations behind Trends.
-    /// `stages`: last night's sleep stages, from the samples the last update read (the ledger keeps none).
+    /// `stages` and `night`: last night's sleep stages and heart rate, from the samples the last update read
+    /// (the ledger keeps neither).
     public init(_ p: Pipeline, workouts: [RawData.WorkoutRecord], firstDay: Int, day: Int, updatedAt: Int?,
-                stages: [Nights.Span]? = nil, shifts: Int = Effects.shifts, _ lang: Language) {
+                stages: [Nights.Span]? = nil, night: Nights.Curve? = nil, shifts: Int = Effects.shifts, _ lang: Language) {
         let s = p.snapshot(on: day)
         self.day = day
         let todayStart = firstDay + day * 86_400
@@ -27,11 +31,14 @@ public struct Board: Sendable, Codable {
                             pipeline: p, day: day, monitor: s.monitor, todayStart: todayStart, lang)
         glance = Glance(s, updated: updatedAt, age: p.age, lang: lang)
         preparation = Preparation(p, firstDay: firstDay, day: day, historyDays: min(day + 1, LedgerSync.historyDays), lang)
+        details = Details(p, snapshot: s, today: today, trends: trends, firstDay: firstDay, day: day, workouts: workouts,
+                          stages: stages, night: night, updatedAt: updatedAt, lang)
+        settings = SettingsPage(p, firstDay: firstDay, day: day, lang)
     }
 
     public init(_ ledger: Ledger, profile: Profile, day: Int, updatedAt: Int?, stages: [Nights.Span]? = nil,
-                shifts: Int = Effects.shifts, _ lang: Language) {
+                night: Nights.Curve? = nil, shifts: Int = Effects.shifts, _ lang: Language) {
         self.init(Pipeline(ledger, age: profile.age, female: profile.female), workouts: ledger.workouts, firstDay: ledger.firstDay,
-                  day: day, updatedAt: updatedAt, stages: stages, shifts: shifts, lang)
+                  day: day, updatedAt: updatedAt, stages: stages, night: night, shifts: shifts, lang)
     }
 }

@@ -136,6 +136,8 @@ struct Screen<Content: View>: View {
                 .padding(.bottom, 32)
             }
             .background(ScreenBackground())
+            // Hidden here, but the back button of pushed pages reads it.
+            .navigationTitle(title)
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.refresh() }
             .sheet(isPresented: $settings) { SettingsView().environmentObject(model) }

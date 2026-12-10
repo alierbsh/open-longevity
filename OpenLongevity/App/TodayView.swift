@@ -11,22 +11,28 @@ struct TodayView: View {
         let t = model.board?.today
         Screen(t?.title ?? (model.tr ? "Bugün" : "Today"), subtitle: t?.dateLine) {
             if let t {
-                RecoveryHero(card: t.recovery, hero: t.hero, title: model.tr ? "Toparlanma" : "Recovery")
-                Text(t.sentence)
-                    .font(.system(size: 17))
-                    .foregroundStyle(Color(hex: 0xD9DCE5))
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(alignment: .top, spacing: 12) {
-                    SleepTileView(tile: t.sleepTile)
-                    LoadTileView(tile: t.loadTile)
+                VStack(alignment: .leading, spacing: 12) {
+                    NavigationLink(value: DetailKind.recovery) {
+                        RecoveryHero(card: t.recovery, hero: t.hero, title: model.tr ? "Toparlanma" : "Recovery")
+                    }
+                    Text(t.sentence)
+                        .font(.system(size: 17))
+                        .foregroundStyle(Color(hex: 0xD9DCE5))
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .top, spacing: 12) {
+                        NavigationLink(value: DetailKind.sleep) { SleepTileView(tile: t.sleepTile) }
+                        NavigationLink(value: DetailKind.load) { LoadTileView(tile: t.loadTile) }
+                    }
+                    NavigationLink(value: DetailKind.daytime) { DayCardView(card: t.day) }
+                    NavigationLink(value: DetailKind.vitals) { NightCardView(card: t.night) }
+                    ForEach(t.context, id: \.self) { line in
+                        Text(line).font(.footnote).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
+                    }
                 }
-                DayCardView(card: t.day)
-                NightCardView(card: t.night)
-                ForEach(t.context, id: \.self) { line in
-                    Text(line).font(.footnote).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
-                }
+                .buttonStyle(.plain)
+                .navigationDestination(for: DetailKind.self) { DetailView(kind: $0) }
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
             }

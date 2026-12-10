@@ -168,3 +168,36 @@ extension Nights {
         return out
     }
 }
+
+extension Nights {
+    /// Heart rate through a main sleep: 5-minute medians from onset to wake, with the night's mean and lowest.
+    public struct Curve: Sendable, Codable, Equatable {
+        public struct Point: Sendable, Codable, Equatable {
+            /// Minutes after onset.
+            public let minute: Double
+            public let bpm: Double
+        }
+
+        public let onset: Int
+        public let wake: Int
+        public let points: [Point]
+        public let mean: Double
+        public let lowest: Double
+        /// Wall-clock time of the lowest 5-minute median.
+        public let lowestAt: Int
+    }
+
+    public static func curve(_ raw: RawData, of e: Episode, minutes step: Int = 5) -> Curve? {
+        let samples = raw.heartRate.filter { $0.time >= e.onset && $0.time <= e.wake }
+        guard samples.count >= 10 else { return nil }
+        var bins: [Int: [Double]] = [:]
+        for s in samples { bins[(s.time - e.onset) / (step * 60), default: []].append(s.bpm) }
+        let points = bins.keys.sorted().compactMap { k -> Curve.Point? in
+            Stats.median(bins[k]!).map { Curve.Point(minute: Double(k * step) + Double(step) / 2, bpm: $0) }
+        }
+        guard let low = points.min(by: { $0.bpm < $1.bpm }) else { return nil }
+        let mean = samples.reduce(0) { $0 + $1.bpm } / Double(samples.count)
+        return Curve(onset: e.onset, wake: e.wake, points: points, mean: mean, lowest: low.bpm,
+                     lowestAt: e.onset + Int(low.minute * 60))
+    }
+}
