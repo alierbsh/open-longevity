@@ -197,8 +197,8 @@ struct BandSeries: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             let n = series.points.count
-            let x = { (i: Int) in Self.x(i, count: n, width: w) }
-            let y = { (v: Double) in 4 + (1 - v) * (h - 8) }
+            let x = { (i: Int) -> Double in Double(Self.x(i, count: n, width: w)) }
+            let y = { (v: Double) -> Double in 4 + (1 - v) * (h - 8) }
             ZStack(alignment: .topLeading) {
                 if let lo = series.bandLow, let hi = series.bandHigh {
                     RoundedRectangle(cornerRadius: 4).fill(Theme.purple.opacity(0.20))
