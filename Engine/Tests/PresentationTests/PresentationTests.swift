@@ -159,6 +159,31 @@ final class TodayTests: XCTestCase {
         let n = Today(Self.mockup(recovery: .noData), firstDay: Self.firstDay, .tr)
         XCTAssertEqual(n.recovery.word, "Veri yok")
         XCTAssertEqual(n.sentence, "Dün geceden veri yok.")
+        XCTAssertEqual(n.recovery.note, "Bu sabahın kartı boş kalır; geçmiş günler ve aralıklar etkilenmez.")
+        XCTAssertEqual(c.recovery.note, "Aralık 14. gecede oturur ve kelime gelir; o zamana kadar konum gösterilmez.")
+        XCTAssertNil(Today(Self.mockup(), firstDay: Self.firstDay, .tr).recovery.note)
+    }
+
+    /// Design B_States: one input missing, and the flag on the night vitals.
+    func testMissingInputAndFlag() {
+        let s = Self.mockup()
+        var readings = s.recovery.readings
+        readings[.hrv] = .init(value: nil, low: nil, high: nil, z: nil, state: .noData)
+        let r = Snapshot.RecoveryCard(state: .partial, value: 0.2, level: 0, inputs: 3, inputStates: [.hrv: .noData], readings: readings,
+                                      rangeNights: 28, hrvWindows: 0, hrvNights: 0, eveningContext: false)
+        XCTAssertEqual(Today.recovery(r, .tr).note,
+                       "HRV için gecede en az 5 ölçüm penceresi gerekir; dün gece yeterli değildi. Sonuç kalan üç girdiden.")
+        XCTAssertEqual(Today.recovery(r, .tr).evidence, "4 girdinin 3’ü · 28 gecelik aralık")
+        readings[.hrv] = s.recovery.readings[.hrv]
+        readings[.resp] = .init(value: nil, low: nil, high: nil, z: nil, state: .noData)
+        let resp = Snapshot.RecoveryCard(state: .partial, value: 0.2, level: 0, inputs: 3, inputStates: [.resp: .noData], readings: readings,
+                                         rangeNights: 28, hrvWindows: 23, hrvNights: 5, eveningContext: false)
+        XCTAssertEqual(Today.recovery(resp, .en).note, "Respiration wasn't measured last night. The result uses the other 3.")
+        let m = Snapshot.MonitorCard(state: .full, vitals: 6, out: 4, flag: true, changing: [], drift: [:],
+                                     outside: [.sleepHR, .hrv, .resp, .wtemp])
+        let card = Today.nightCard(m, .tr)
+        XCTAssertTrue(card.attention)
+        XCTAssertTrue(card.note.hasPrefix("Böyle toplu sapmalar bazen hastalık başlangıcıyla birlikte görülür."))
     }
 
     func testGlance() throws {

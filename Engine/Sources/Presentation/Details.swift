@@ -154,6 +154,7 @@ public struct Details: Sendable, Codable {
         public let sentence: String
         public let flag: String
         public let flagged: Bool
+        public let flagNote: String?
         public let drift: [String]
         public let rows: [VitalRow]
         public let note: String
@@ -397,7 +398,9 @@ public struct Details: Sendable, Codable {
             sentence = tr ? "\(m.vitals) vitalin \(Format.trPossessive(inside)) alışılmış aralığında." : "\(inside) of \(m.vitals) vitals are in their usual range."
         }
         let flagged = m.flag == true
-        let flag = flagged ? (tr ? "İşaret var: en az iki vital dışarıda" : "Flag: at least two vitals outside") : (tr ? "İşaret yok" : "No flag")
+        let out = m.outside.count
+        let flag = flagged ? (tr ? "İşaret: \(Format.trPossessive(out)) alışılmışın dışında" : "Flag: \(out) outside usual")
+                           : (tr ? "İşaret yok" : "No flag")
         let drift = m.changing.map { v -> String in
             let up = (m.drift[v] ?? 0) > 0
             let name = Words.vital(v, lang)
@@ -442,7 +445,7 @@ public struct Details: Sendable, Codable {
         return VitalsDetail(
             date: Format.shortDate(todayStart, lang), title: tr ? "Gece vitalleri" : "Night vitals",
             subtitle: tr ? "Dün gece · son 30 gece" : "Last night · last 30 nights",
-            sentence: sentence, flag: flag, flagged: flagged, drift: drift, rows: rows,
+            sentence: sentence, flag: flag, flagged: flagged, flagNote: flagged ? Today.flagNote(lang) : nil, drift: drift, rows: rows,
             note: tr ? "Bant son 28 gecenin alışılmış aralığı. En az iki vital kötü yönde 2 yayılım dışına çıkarsa burada işaret görürsün; bildirim gönderilmez. \"Kayıyor\": son 28 gece, önceki 90 geceden 1 yayılımdan fazla ayrı."
                      : "The band is the usual range of the last 28 nights. If at least two vitals go 2 spreads out in their bad direction you'll see a flag here; no notification is sent. \"Drifting\": the last 28 nights differ from the 90 before by more than 1 spread.")
     }

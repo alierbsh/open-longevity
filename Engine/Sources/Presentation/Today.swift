@@ -27,6 +27,8 @@ public struct Today: Sendable, Codable {
         public let zone: Words.Zone?
         public let evidence: String
         public let chips: [Chip]
+        /// Under the chips in the uncommon states (design B_States): no data, calibrating, an input missing.
+        public var note: String? = nil
     }
 
     public struct SleepCard: Sendable, Codable {
@@ -108,20 +110,48 @@ public struct Today: Sendable, Codable {
         switch r.state {
         case .noData:
             return RecoveryCard(state: r.state, word: Words.noData(lang), position: nil, zone: nil,
-                                evidence: tr ? "Dün gece uyku nabzı ölçülmedi" : "No sleeping heart rate last night", chips: chips)
+                                evidence: tr ? "Dün gece uyku nabzı ölçülmedi" : "No sleeping heart rate last night", chips: chips,
+                                note: tr ? "Bu sabahın kartı boş kalır; geçmiş günler ve aralıklar etkilenmez."
+                                         : "This morning's card stays empty; past days and ranges are not affected.")
         case .calibrating:
             let n = min(r.rangeNights, Baseline.minReady)
             return RecoveryCard(state: r.state, word: Words.calibrating(lang), position: nil, zone: nil,
                                 evidence: tr ? "\(Baseline.minReady) gecenin \(Format.trPossessive(n))" : "\(n) of \(Baseline.minReady) nights",
-                                chips: chips)
+                                chips: chips,
+                                note: tr ? "Aralık \(Baseline.minReady). gecede oturur ve kelime gelir; o zamana kadar konum gösterilmez."
+                                         : "The range settles on night \(Baseline.minReady) and the word comes; until then no position is shown.")
         case .partial, .full:
             let position = r.value.map { min(max($0, -3), 3) }
             let range = min(r.rangeNights, Recovery.baselineWindow)
             let evidence = tr ? "4 girdinin \(Format.trPossessive(r.inputs)) · \(range) gecelik aralık"
                               : "\(r.inputs) of 4 inputs · \(range)-night range"
             return RecoveryCard(state: r.state, word: Words.level(r.level, lang), position: position,
-                                zone: position.map { Words.zone($0) }, evidence: evidence, chips: chips)
+                                zone: position.map { Words.zone($0) }, evidence: evidence, chips: chips,
+                                note: missingNote(r, lang))
         }
+    }
+
+    /// Which input is missing tonight and why; the result comes from the rest.
+    static func missingNote(_ r: Snapshot.RecoveryCard, _ lang: Language) -> String? {
+        let tr = lang == .tr
+        let missing = chipOrder.filter { r.readings[$0]?.z == nil }
+        guard !missing.isEmpty, r.inputs > 0 else { return nil }
+        let rest = ["", "bir", "iki", "üç"][min(r.inputs, 3)]
+        var parts: [String] = []
+        for i in missing {
+            let name = Words.input(i, lang)
+            let unready = r.inputStates[i] == .noBaseline || r.inputStates[i] == .calibrating
+            if unready {
+                parts.append(tr ? "\(name) için aralık henüz oturmadı." : "\(name)'s range hasn't settled yet.")
+            } else if i == .hrv {
+                parts.append(tr ? "HRV için gecede en az \(Int(Recovery.windowsMin)) ölçüm penceresi gerekir; dün gece yeterli değildi."
+                                : "HRV needs at least \(Int(Recovery.windowsMin)) measurement windows a night; last night had too few.")
+            } else {
+                parts.append(tr ? "\(name) dün gece ölçülmedi." : "\(name) wasn't measured last night.")
+            }
+        }
+        parts.append(tr ? "Sonuç kalan \(rest) girdiden." : "The result uses the other \(r.inputs).")
+        return parts.joined(separator: " ")
     }
 
     static func chip(_ i: Recovery.Input, _ reading: Snapshot.Reading?, _ lang: Language) -> Chip {

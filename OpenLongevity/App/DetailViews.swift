@@ -504,6 +504,10 @@ struct VitalsDetailView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(d.flagged ? Theme.attentionText : Theme.secondary)
                     .padding(.top, 8)
+                if let note = d.flagNote {
+                    Text(note).font(.system(size: 13)).foregroundStyle(Theme.soft).padding(.top, 6)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 ForEach(d.drift, id: \.self) { line in
                     Label(line, systemImage: "arrow.up.right")
                         .font(.system(size: 13, weight: .semibold))

@@ -93,6 +93,13 @@ struct RecoveryHero: View {
                 ForEach(card.chips, id: \.name) { ChipView(chip: $0) }
             }
             .padding(.top, 12)
+            if let note = card.note {
+                Text(note)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.secondary)
+                    .padding(.top, 10)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }

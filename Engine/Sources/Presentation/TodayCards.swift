@@ -237,6 +237,12 @@ extension Today {
 
     static let vitalOrder: [Monitor.Vital] = [.sleepHR, .hrv, .resp, .wtemp, .spo2, .dayRHR]
 
+    /// With the flag (design B_States): what such a cluster can mean, and what it isn't.
+    static func flagNote(_ lang: Language) -> String {
+        lang == .tr ? "Böyle toplu sapmalar bazen hastalık başlangıcıyla birlikte görülür. Teşhis değildir; bildirim gönderilmez, yalnız ekranda görünür."
+                    : "Clusters like this sometimes come with the start of an illness. It isn't a diagnosis; no notification is sent, it only shows here."
+    }
+
     static func nightCard(_ m: Snapshot.MonitorCard, _ lang: Language) -> NightCard {
         let tr = lang == .tr
         let line = vitals(m, lang)
@@ -248,6 +254,7 @@ extension Today {
             let drifting = parts.dropFirst().joined(separator: ", ")
             note += " " + drifting.prefix(1).uppercased(with: Locale(identifier: lang.rawValue)) + drifting.dropFirst() + "."
         }
+        if m.flag == true { note = flagNote(lang) }
         let tiles = vitalOrder.map { tile($0, m, lang) }
         return NightCard(caption: tr ? "Gece vitalleri" : "Night vitals", summary: summary, attention: line.attention, tiles: tiles, note: note)
     }
