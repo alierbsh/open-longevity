@@ -15,6 +15,9 @@ struct OpenLongevityApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(model)
+                .fullScreenCover(isPresented: Binding(get: { !model.onboarded }, set: { if !$0 { model.finishOnboarding() } })) {
+                    OnboardingView().environmentObject(model)
+                }
                 .task { await model.load() }
                 .onChange(of: phase) { _, now in
                     if now == .active { Task { await model.refresh() } }

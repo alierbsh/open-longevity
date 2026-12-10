@@ -46,6 +46,13 @@ struct SettingsView: View {
                                    value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
                     Link(model.tr ? "Açık kaynak (MIT) · GitHub" : "Open source (MIT) · GitHub",
                          destination: URL(string: "https://github.com/alierbsh/open-longevity")!)
+                    Button(model.tr ? "İlk açılışı yeniden göster" : "Show the introduction again") {
+                        Task {
+                            dismiss()
+                            try? await Task.sleep(for: .milliseconds(450))
+                            model.showOnboarding()
+                        }
+                    }
                 }
             }
             .navigationTitle(model.tr ? "Ayarlar" : "Settings")

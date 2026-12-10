@@ -104,6 +104,19 @@ public enum Format {
         return lang == .tr ? "\(d.day) \(m)" : "\(m) \(d.day)"
     }
 
+    /// "June 10" (English, the month written out).
+    public static func monthDay(_ t: Int) -> String {
+        let d = Day(t)
+        return "\(monthsLong[.en]![d.month - 1]) \(d.day)"
+    }
+
+    /// "10 Haziran’dan": a date with the ablative ending, for "… beri".
+    public static func sinceTurkish(_ t: Int) -> String {
+        let d = Day(t)
+        let ending = ["’tan", "’tan", "’tan", "’dan", "’tan", "’dan", "’dan", "’tan", "’den", "’den", "’dan", "’tan"][d.month - 1]
+        return "\(d.day) \(monthsLong[.tr]![d.month - 1])\(ending)"
+    }
+
     /// "Pzt 7 Ara" / "Mon, Dec 7".
     public static func shortDate(_ t: Int, _ lang: Language) -> String {
         let w = weekdaysShort[lang]![Day(t).weekday]

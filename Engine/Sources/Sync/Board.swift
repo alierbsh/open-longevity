@@ -8,6 +8,8 @@ public struct Board: Sendable, Codable {
     public let healthspan: HealthspanPage
     public let trends: TrendsPage
     public let glance: Glance
+    /// The first run's last page: how much history there was and which parts are ready.
+    public let preparation: Preparation?
 
     /// `updatedAt` is the engine-clock time of the update; `shifts` the permutations behind Trends.
     public init(_ p: Pipeline, workouts: [RawData.WorkoutRecord], firstDay: Int, day: Int, updatedAt: Int?,
@@ -18,6 +20,7 @@ public struct Board: Sendable, Codable {
         healthspan = HealthspanPage(s.healthspan, age: p.age, female: p.female, lang)
         trends = TrendsPage(Effects.compute(Effects.Inputs(p, workouts: workouts, firstDay: firstDay), end: day, shifts: shifts), lang)
         glance = Glance(s, updated: updatedAt, age: p.age, lang: lang)
+        preparation = Preparation(p, firstDay: firstDay, day: day, historyDays: min(day + 1, LedgerSync.historyDays), lang)
     }
 
     public init(_ ledger: Ledger, profile: Profile, day: Int, updatedAt: Int?, shifts: Int = Effects.shifts, _ lang: Language) {

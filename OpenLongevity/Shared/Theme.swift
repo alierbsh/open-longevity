@@ -17,6 +17,8 @@ enum Theme {
     static let purpleText = Color(hex: 0xC9C3FF)
     static let sleep = Color(hex: 0x16AFC5)
     static let load = Color(hex: 0x3D7BFF)
+    /// Healthspan's light purple (onboarding, the line on the welcome picture).
+    static let healthspan = Color(hex: 0xB9B1FF)
     /// Attention: always next to a label or mark, never alone.
     static let attention = Color(hex: 0xFF9F0A)
     static let attentionText = Color(hex: 0xFFB340)

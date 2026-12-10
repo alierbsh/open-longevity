@@ -378,3 +378,50 @@ final class ChangeCardTests: XCTestCase {
         }
     }
 }
+
+final class OnboardingTests: XCTestCase {
+    func testPagesInBothLanguages() {
+        let tr = Onboarding(.tr), en = Onboarding(.en)
+        XCTAssertEqual(tr.pills, ["Hesap yok", "Bulut yok", "Açık kaynak"])
+        XCTAssertEqual(en.start, "Start")
+        XCTAssertEqual(tr.howTitle, "Başkasıyla değil, kendinle kıyaslar")
+        XCTAssertEqual(tr.wordsLead.map(\.text).joined(), "Önce kelime gelir: alışılmış, altında, üstünde. Sayılar ayrıntıda.")
+        XCTAssertEqual(en.wordsLead.filter(\.bold).map(\.text), ["usual", "below", "above"])
+        XCTAssertEqual(tr.uses.map(\.partName), ["Toparlanma", "Uyku", "Yük", "Uzun vade", "Uzun vade"])
+        XCTAssertEqual(en.connect, "Connect Health")
+        XCTAssertEqual(tr.sampleHealthAge, "28,8")
+    }
+
+    func testDatesSince() {
+        let june10 = 1_781_049_600    // 10 June 2026
+        XCTAssertEqual(Format.sinceTurkish(june10), "10 Haziran’dan")
+        XCTAssertEqual(Format.monthDay(june10), "June 10")
+        XCTAssertEqual(Format.sinceTurkish(june10 + 52 * 86_400), "1 Ağustos’tan")
+        XCTAssertEqual(Format.sinceTurkish(june10 + 113 * 86_400), "1 Ekim’den")
+    }
+
+    /// A history that starts with the read: every row complete, every part ready, the whole span covered.
+    func testPreparationOfASyntheticHistory() {
+        let person = SyntheticHealth(days: 200, seed: 7)
+        let p = Pipeline(person.raw, age: 30, female: false)
+        let tr = Preparation(p, firstDay: person.raw.firstDay, day: 199, historyDays: 200, .tr)
+        let en = Preparation(p, firstDay: person.raw.firstDay, day: 199, historyDays: 200, .en)
+        XCTAssertEqual(tr.rows.count, 5)
+        XCTAssertEqual(tr.rows.first?.name, "Uyku")
+        XCTAssertTrue(tr.rows[0].complete)
+        XCTAssertTrue(tr.rows[0].count.hasSuffix(" gece"))
+        XCTAssertEqual(en.title, "Your history is read")
+        XCTAssertEqual(tr.lead, "Apple Watch verin okunan 200 günün tamamında var. Aralıkların hemen oturur.")
+        XCTAssertEqual(tr.pills.map(\.ready), [true, true, true, true])
+        XCTAssertEqual(en.pills.map(\.text), ["Recovery ready", "Sleep ready", "Load ready", "Healthspan ready"])
+    }
+
+    /// A short history: the rows count what there is, and Healthspan is still being worked out.
+    func testPreparationOfAShortHistory() {
+        let person = SyntheticHealth(days: 20, seed: 7)
+        let p = Pipeline(person.raw, age: 30, female: false)
+        let tr = Preparation(p, firstDay: person.raw.firstDay, day: 19, historyDays: 20, .tr)
+        XCTAssertEqual(tr.pills.last?.text, "Uzun vade hesaplanıyor")
+        XCTAssertFalse(tr.pills.last!.ready)
+    }
+}

@@ -26,6 +26,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var profile: Profile
     /// Share of the first read done (0...1) while it runs.
     @Published private(set) var progress: Double?
+    /// The first run's pages have been seen (or Health was connected before they existed).
+    @Published private(set) var onboarded: Bool
 
     let lang: Language
     private let reader = HealthReader()
@@ -39,6 +41,18 @@ final class AppModel: ObservableObject {
         lang = Bundle.main.preferredLocalizations.first?.hasPrefix("tr") == true ? .tr : .en
         source = Source(rawValue: UserDefaults.standard.string(forKey: "source") ?? "") ?? .demo
         profile = Profile(age: 30, female: false)
+        onboarded = UserDefaults.standard.bool(forKey: "onboarded") || source == .health
+    }
+
+    func finishOnboarding() {
+        onboarded = true
+        UserDefaults.standard.set(true, forKey: "onboarded")
+    }
+
+    /// From Settings: the first-run pages once more.
+    func showOnboarding() {
+        onboarded = false
+        UserDefaults.standard.set(false, forKey: "onboarded")
     }
 
     var tr: Bool { lang == .tr }
@@ -61,15 +75,27 @@ final class AppModel: ObservableObject {
     }
 
     func connectHealth() async {
+        guard await authorizeHealth() else { return }
+        await useHealth()
+    }
+
+    /// Asks for read access; false, with the reason in `status`, when the request failed.
+    func authorizeHealth() async -> Bool {
         do {
             try await reader.requestAuthorization()
+            if case .failed = status { status = .idle }
+            return true
         } catch {
             status = .failed((error as NSError).localizedDescription)
-            return
+            return false
         }
+    }
+
+    /// Health from now on: the first read of the history, or an update of the ledger already on the phone.
+    func useHealth() async {
         setSource(.health)
         // No sample numbers on screen while the first read runs: they would look like the person's own.
-        board = nil
+        if !FileManager.default.fileExists(atPath: Self.ledgerURL.path) { board = nil }
         await sync(force: true)
     }
 

@@ -38,7 +38,8 @@ struct Caption: View {
     let text: String
 
     var body: some View {
-        Text(text.uppercased())
+        // Uppercase by the app's language: Turkish "i" becomes "İ".
+        Text(text.uppercased(with: Locale(identifier: AppModel.shared.lang.rawValue)))
             .font(.system(size: 11, weight: .bold))
             .kerning(0.7)
             .foregroundStyle(Theme.secondary)
