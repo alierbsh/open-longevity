@@ -102,6 +102,11 @@ public struct Details: Sendable, Codable {
         public let sleep: String
         public let tips: [String]
         public let sentence: String
+        /// The evening as a whole (the median of the 4 hours) on the same scale: the value the band and the sentence
+        /// are about. The 15-minute values move more than that, so they are drawn faintly behind it.
+        public var level: Double? = nil
+        /// "this evening", "every 15 min", "usual evening".
+        public var legend: [String]? = nil
     }
 
     public struct RecoveryDetail: Sendable, Codable {
@@ -428,7 +433,9 @@ public struct Details: Sendable, Codable {
         if d < base.count, base[d].state != .noBaseline, let c = base[d].center, let sp = base[d].spread {
             band = (c - sp, c + sp)
         }
-        let values = ev.points.map(\.bpm) + (band.map { [$0.0, $0.1] } ?? [])
+        // The evening's median, as the ledger keeps it (the band is made of these).
+        let level = d < p.daytime.parts.count ? p.daytime.parts[d]?.evening : nil
+        let values = ev.points.map(\.bpm) + (band.map { [$0.0, $0.1] } ?? []) + (level.map { [$0] } ?? [])
         let lo = (values.min() ?? 50) - 2, hi = (values.max() ?? 80) + 2
         let from = e.onset - Daytime.eveningSeconds
         func y(_ v: Double) -> Double { (v - lo) / max(hi - lo, 1) }
@@ -436,8 +443,13 @@ public struct Details: Sendable, Codable {
         var sentence: String
         if above {
             sentence = tr ? "Uykudan önceki 4 saatte, dururken alışılmışın üstündeydi" : "In the 4 hours before sleep your heart rate at rest was above usual"
-            // When it came back into the usual range and stayed there.
-            if let b = band, let last = ev.points.lastIndex(where: { $0.bpm > b.1 }), last < ev.points.count - 1 {
+            // When it came back into the usual range and stayed there, read on the last hour's median so that a
+            // single 15-minute value doesn't decide it.
+            let hour = ev.points.indices.map { i -> Double in
+                let v = ev.points[max(0, i - 3)...i].map(\.bpm).sorted()
+                return v.count % 2 == 1 ? v[v.count / 2] : (v[v.count / 2 - 1] + v[v.count / 2]) / 2
+            }
+            if let b = band, let last = hour.lastIndex(where: { $0 > b.1 }), last < ev.points.count - 1 {
                 let t = ev.points[last + 1].time - 450
                 sentence += tr ? "; \(Format.clockFromTurkish(t)) sonra indi" : "; it came down after \(Format.clock(t))"
             }
@@ -453,7 +465,9 @@ public struct Details: Sendable, Codable {
                             labels: [Format.clock(from), Format.clock(from + Daytime.eveningSeconds / 2), Format.clock(e.onset)],
                             sleep: tr ? "uyku" : "sleep",
                             tips: ev.points.map { Format.clock($0.time) + " · " + Format.number($0.bpm, lang) + " " + Words.bpm(lang) },
-                            sentence: sentence)
+                            sentence: sentence,
+                            level: level.map(y),
+                            legend: tr ? ["bu akşam", "15 dakikada bir", "alışılmış akşam"] : ["this evening", "every 15 min", "usual evening"])
     }
 
     /// The day's load as it built up, every 15 minutes up to the update (an earlier day: the whole day).

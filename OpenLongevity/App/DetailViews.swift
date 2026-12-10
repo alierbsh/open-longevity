@@ -312,6 +312,11 @@ struct RecoveryDetailView: View {
                     Text(d.eveningName).scaledFont(15, .bold).foregroundStyle(Theme.label).padding(.top, 12)
                     Text(chart.sentence).scaledFont(14).foregroundStyle(Theme.soft).padding(.top, 2)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let legend = chart.legend, legend.count == 3, chart.level != nil {
+                        Legend(items: [(Theme.label, legend[0]), (Theme.label.opacity(0.35), legend[1]),
+                                       (Theme.purple.opacity(0.35), legend[2])])
+                            .padding(.top, 8)
+                    }
                     EveningChartView(chart: chart, title: d.eveningName).frame(height: 96).padding(.top, 8)
                 } else if let evening = d.evening {
                     Text(d.eveningName).scaledFont(15, .bold).foregroundStyle(Theme.label).padding(.top, 12)
@@ -413,7 +418,8 @@ struct NightCurveView: View {
     }
 }
 
-/// Heart rate at rest through the 4 hours before sleep, over the usual evening's band; sleep starts at the right edge.
+/// Heart rate at rest through the 4 hours before sleep: every 15 minutes faintly, the evening as a whole (its
+/// median) as the bold line, over the band of usual evenings; sleep starts at the right edge.
 struct EveningChartView: View {
     let chart: Details.EveningChart
     var title = ""
@@ -434,7 +440,11 @@ struct EveningChartView: View {
                         if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
                     }
                 }
-                .stroke(Theme.label, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .stroke(Theme.label.opacity(chart.level == nil ? 1 : 0.35),
+                        style: StrokeStyle(lineWidth: chart.level == nil ? 2 : 1.5, lineCap: .round, lineJoin: .round))
+                if let level = chart.level {
+                    Capsule().fill(Theme.label).frame(width: w - 4, height: 2.5).offset(x: 1, y: y(level) - 1.25)
+                }
                 // Sleep begins at the right edge.
                 Rectangle().fill(Theme.sleep.opacity(0.7)).frame(width: 2, height: h).offset(x: w - 1)
                 if chart.labels.count == 3 {

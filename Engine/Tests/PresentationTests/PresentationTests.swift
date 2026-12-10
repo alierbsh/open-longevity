@@ -695,6 +695,11 @@ final class DetailsTests: XCTestCase {
             XCTAssertEqual(e.tips.count, e.points.count)
             XCTAssertTrue(e.points.allSatisfy { 0...1 ~= $0[0] && 0...1 ~= $0[1] })
             XCTAssertTrue(e.sentence.hasPrefix("Uykudan önceki 4 saatte"))
+            // The evening as a whole is drawn on the same scale, between the trace's lowest and highest values.
+            let level = try XCTUnwrap(e.level)
+            let ys = e.points.map { $0[1] }
+            XCTAssertTrue((ys.min() ?? 0)...(ys.max() ?? 1) ~= level)
+            XCTAssertEqual(e.legend ?? [], ["bu akşam", "15 dakikada bir", "alışılmış akşam"])
         }
         let b = try XCTUnwrap(d.load.buildUp)
         XCTAssertEqual(b.points.count, 16 * 4 + 1)
