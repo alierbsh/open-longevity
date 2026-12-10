@@ -1,0 +1,27 @@
+import Engine
+import Presentation
+
+/// What the screens show, worked out once per update in one language.
+public struct Board: Sendable, Codable {
+    public let day: Int
+    public let today: Today
+    public let healthspan: HealthspanPage
+    public let trends: TrendsPage
+    public let glance: Glance
+
+    /// `updatedAt` is the engine-clock time of the update; `shifts` the permutations behind Trends.
+    public init(_ p: Pipeline, workouts: [RawData.WorkoutRecord], firstDay: Int, day: Int, updatedAt: Int?,
+                shifts: Int = Effects.shifts, _ lang: Language) {
+        let s = p.snapshot(on: day)
+        self.day = day
+        today = Today(s, firstDay: firstDay, updatedAt: updatedAt, lang)
+        healthspan = HealthspanPage(s.healthspan, age: p.age, female: p.female, lang)
+        trends = TrendsPage(Effects.compute(Effects.Inputs(p, workouts: workouts, firstDay: firstDay), end: day, shifts: shifts), lang)
+        glance = Glance(s, updated: updatedAt)
+    }
+
+    public init(_ ledger: Ledger, profile: Profile, day: Int, updatedAt: Int?, shifts: Int = Effects.shifts, _ lang: Language) {
+        self.init(Pipeline(ledger, age: profile.age, female: profile.female), workouts: ledger.workouts, firstDay: ledger.firstDay,
+                  day: day, updatedAt: updatedAt, shifts: shifts, lang)
+    }
+}

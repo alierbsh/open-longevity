@@ -158,11 +158,19 @@ extension Ledger {
     public init(firstDay: Int, sleep: [RawData.Segment], age: Double) {
         var r = RawData(firstDay: firstDay, days: 1)
         r.sleep = sleep
-        self.init(firstDay: firstDay, boundary: Nights.build(r).boundary, globals: Daytime.Globals(
+        self.init(firstDay: firstDay, boundary: Nights.build(r).boundary, age: age)
+    }
+
+    /// A new ledger with a given label boundary: the rebuild `advance` asks for when the sleep schedule moved.
+    public init(firstDay: Int, boundary: Double, age: Double) {
+        self.init(firstDay: firstDay, boundary: boundary, globals: Daytime.Globals(
             hrMax: Load.maxHeartRateTanaka(age: age), hrMaxObserved: false, hasFlag: false, hasSteps: false,
             gridOrigin: firstDay, tercileEdges: nil, banMedian: nil, noNights: true, calendarRHR: true,
             anyHeartRate: false, anyWorkouts: false))
     }
+
+    /// The last day with a record (nil for a new ledger).
+    public var lastFilledDay: Int? { days.lastIndex { $0 != nil } }
 
     /// The app's step: fills every day from the first unfilled one to `today` (yesterday is always
     /// redone: its evening and the night after were not known yet). Before each day the globals

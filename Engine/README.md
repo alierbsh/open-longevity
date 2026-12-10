@@ -36,6 +36,8 @@ Times are local wall-clock seconds (as if local time were UTC); day 0 starts at 
 
 `Presentation` (a third library) writes what the screens, widgets and watch say, in Turkish and English: numbers, durations and dates the way the approved design writes them, the Today screen (morning sentence, cards, chips, evidence lines), the Long-term page (health age with its range, years in your favor or against you next to someone meeting the guidelines, how complete the estimate is, each input's share and what it was, what could change), the Trends findings ("seen together", never "causes", or how many nights are still missing) and the widget glance (words and positions only, no measured values). It has no UI framework, so it is tested on Linux like the engine; its tests hold the design's own sentences.
 
+`Sync` (a fourth library) is the app's bridge between Health and the engine that needs no Apple framework, so it is tested here too: the engine's clock from real dates and time zones (clock changes included), the day ledger kept up to date over an asynchronous reader (the days the ledger will ask for are read first, in one go; a recomputation that reaches further back is redone with the wider window), what the screens show (`Board`), and the widget's file.
+
 `SyntheticHealth` (a second library in the package) generates a synthetic person: seeded, deterministic streams with switches for the defects Health really shows (two sources, no motion flag, clock change, sparse HRV, unstaged sleep, missing streams) and illness days. It feeds demo mode and the end-to-end tests.
 
 ## Tests

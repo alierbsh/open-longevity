@@ -180,6 +180,10 @@ final class LongTermAndTrendsTests: XCTestCase {
         XCTAssertEqual(tr.ageNote, "40 yaşın altında bu tahmin daha belirsiz.")
         XCTAssertEqual(en.ageNote, "Under 40, this estimate is less certain.")
         XCTAssertEqual(tr.status, "Tam · 180 günün 180’i · 7 girdinin 7’si · haftalık güncellenir")
+        let pos = try! XCTUnwrap(tr.position)
+        XCTAssertEqual(pos.estimate, 0.8, accuracy: 1e-12)
+        XCTAssertEqual(pos.low, 0.5, accuracy: 1e-12)
+        XCTAssertEqual(pos.high, 30 - 28.068629150101522, accuracy: 1e-9)
         XCTAssertEqual(en.status, "Complete · 180 of 180 days · 7 of 7 inputs · updated weekly")
         // At 45 the same years: no widening, no note. Completed years count, so 45.7 reads as 45.
         let older = HealthspanPage(Self.reading(ageExtrapolated: false), age: 45.7, female: false, .tr)

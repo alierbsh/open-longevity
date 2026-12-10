@@ -1,0 +1,97 @@
+import Foundation
+import XCTest
+@testable import Engine
+import Presentation
+import SyntheticHealth
+@testable import Sync
+
+final class LocalTimeTests: XCTestCase {
+    let istanbul = TimeZone(identifier: "Europe/Istanbul")!, berlin = TimeZone(identifier: "Europe/Berlin")!
+
+    func utc(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
+
+    func testIstanbul() {
+        let d = utc("2026-12-10T05:15:00Z")                       // 08:15 in Istanbul
+        let local = LocalTime.seconds(d, in: istanbul)
+        XCTAssertEqual(local, Int(d.timeIntervalSince1970) + 3 * 3600)
+        XCTAssertEqual(LocalTime.date(local, in: istanbul), d)
+        let midnight = LocalTime.midnight(d, in: istanbul)
+        XCTAssertEqual(local - midnight, (8 * 60 + 15) * 60)
+        XCTAssertEqual(LocalTime.day(d, firstDay: midnight - 3 * 86_400, in: istanbul), 3)
+    }
+
+    /// A clock change is an hour missing or repeated inside a day of 86 400 engine seconds.
+    func testClockChanges() {
+        let before = utc("2026-03-29T00:30:00Z"), after = utc("2026-03-29T01:30:00Z")   // 01:30 CET, 03:30 CEST
+        XCTAssertEqual(LocalTime.seconds(after, in: berlin) - LocalTime.seconds(before, in: berlin), 2 * 3600)
+        XCTAssertEqual(LocalTime.midnight(before, in: berlin), LocalTime.midnight(after, in: berlin))
+        for d in [before, after, utc("2026-07-01T12:00:00Z"), utc("2026-10-25T01:30:00Z")] {
+            XCTAssertEqual(LocalTime.date(LocalTime.seconds(d, in: berlin), in: berlin), d)
+        }
+        // 02:30 happens twice on 25 October: both read as the same wall-clock second, which maps back to the second.
+        let first = utc("2026-10-25T00:30:00Z"), second = utc("2026-10-25T01:30:00Z")
+        XCTAssertEqual(LocalTime.seconds(first, in: berlin), LocalTime.seconds(second, in: berlin))
+        XCTAssertEqual(LocalTime.date(LocalTime.seconds(first, in: berlin), in: berlin), second)
+    }
+}
+
+final class SyncTests: XCTestCase {
+    static let person = SyntheticHealth(days: 120, seed: 2)
+    static let profile = Profile(age: 30, female: false)
+
+    func testStartIsTheLedgersFirstImport() async throws {
+        let raw = Self.person.raw
+        var asked: [ClosedRange<Int>] = []
+        let ledger = try await LedgerSync.start(firstDay: raw.firstDay, today: 89, profile: Self.profile) { range in
+            asked.append(range)
+            return raw.slice(range, count: 90)
+        }
+        var direct = Ledger(firstDay: raw.firstDay, sleep: raw.slice(-1...90, count: 90).sleep, age: 30)
+        direct.advance(to: 89, age: 30, female: false) { raw.slice($0, count: 90) }
+        XCTAssertEqual(asked, [-1...90])
+        XCTAssertEqual(ledger.days, direct.days)
+        XCTAssertEqual(ledger.nights, direct.nights)
+        XCTAssertEqual(ledger.lastFilledDay, 89)
+    }
+
+    func testAdvanceReadsOnlyWhatItNeedsAndMatchesDailySteps() async throws {
+        let raw = Self.person.raw
+        let start = try await LedgerSync.start(firstDay: raw.firstDay, today: 89, profile: Self.profile) { raw.slice($0, count: 90) }
+        var asked: [ClosedRange<Int>] = []
+        let next = try await LedgerSync.advance(start, to: 95, profile: Self.profile) { range in
+            asked.append(range)
+            return raw.slice(range, count: 96)
+        }
+        var direct = start
+        direct.advance(to: 95, age: 30, female: false) { raw.slice($0, count: 96) }
+        XCTAssertEqual(asked, [(89 - LedgerSync.margin)...96])
+        XCTAssertEqual(try XCTUnwrap(next).days, direct.days)
+    }
+
+    func testBoardInBothLanguages() throws {
+        let raw = Self.person.raw
+        var ledger = Ledger(firstDay: raw.firstDay, sleep: raw.sleep, age: 30)
+        ledger.advance(to: 119, age: 30, female: false) { raw.slice($0, count: 120) }
+        for lang in Language.allCases {
+            let board = Board(ledger, profile: Self.profile, day: 119, updatedAt: raw.firstDay + 119 * 86_400 + 7 * 3600, shifts: 50, lang)
+            XCTAssertEqual(board.day, 119)
+            XCTAssertFalse(board.today.sentence.isEmpty)
+            XCTAssertNotNil(board.healthspan.value)
+            XCTAssertEqual(board.trends.habits.count, Effects.Habit.allCases.count)
+            XCTAssertEqual(board.glance.day, 119)
+            let copy = try JSONDecoder().decode(Board.self, from: JSONEncoder().encode(board))
+            XCTAssertEqual(copy.today.sentence, board.today.sentence)
+            XCTAssertEqual(copy.glance, board.glance)
+        }
+    }
+
+    func testGlanceFile() throws {
+        let raw = Self.person.raw
+        let p = Pipeline(raw, age: 30, female: false)
+        let g = Glance(p.snapshot(on: 100), updated: 42)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-" + GlanceFile.name)
+        try GlanceFile.write(g, to: url)
+        XCTAssertEqual(GlanceFile.read(from: url), g)
+        XCTAssertNil(GlanceFile.read(from: url.appendingPathExtension("missing")))
+    }
+}

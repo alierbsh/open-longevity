@@ -16,6 +16,14 @@ public struct HealthspanPage: Sendable, Codable {
         public let definition: String?
     }
 
+    /// Where the hero's band and dot sit, in years in the person's favour (negative: against), before clipping
+    /// to the axis.
+    public struct Position: Sendable, Codable, Equatable {
+        public let estimate: Double
+        public let low: Double
+        public let high: Double
+    }
+
     /// One "What could I change" card: "≈0,3" · "yıl lehine" · "Yatış saatini sabitle" · "haftalık oynama 65 → 35 dk".
     public struct ChangeCard: Sendable, Codable, Equatable {
         public let change: Healthspan.Change
@@ -39,6 +47,7 @@ public struct HealthspanPage: Sendable, Codable {
     public let difference: String?
     /// Under 40 only: the estimate is extrapolated.
     public let ageNote: String?
+    public let position: Position?
     /// Ends of the hero's axis ("4 yıl lehine", "4 yıl aleyhine"); zero sits in the middle.
     public let axisFavor: String
     public let axisAgainst: String
@@ -99,13 +108,13 @@ public struct HealthspanPage: Sendable, Codable {
             let n = min(r.historyDays, 30)
             sentence = tr ? "İlk tahmin için 30 gün gerekiyor; şimdilik 30 günün \(Format.trPossessive(n))."
                           : "A first estimate needs 30 days; \(n) of 30 so far."
-            value = nil; label = nil; range = nil; difference = nil; ageNote = nil; noChange = nil
+            value = nil; label = nil; range = nil; difference = nil; ageNote = nil; position = nil; noChange = nil
             status = tr ? "Kalibre oluyor · 30 günün \(Format.trPossessive(n))" : "Calibrating · \(n) of 30 days"
             return
         case .noNumber:
             sentence = tr ? "Bir sayı için en az \(Healthspan.minInputs) girdi gerekiyor; şu an \(present)."
                           : "A number needs at least \(Healthspan.minInputs) inputs; there are \(present) now."
-            value = nil; label = nil; range = nil; difference = nil; ageNote = nil; noChange = nil
+            value = nil; label = nil; range = nil; difference = nil; ageNote = nil; position = nil; noChange = nil
             status = tr ? "Sayı yok · 7 girdinin \(Format.trPossessive(present))" : "No number · \(present) of 7 inputs"
             return
         case .partial, .early, .full:
@@ -136,6 +145,7 @@ public struct HealthspanPage: Sendable, Codable {
         range = tr ? "aralık \(lo) – \(hi)" : "range \(lo) – \(hi)"
         difference = tr ? "yaşın \(years) · \(diff)" : "age \(years) · \(diff)"
         ageNote = h.extrapolated ? (tr ? "40 yaşın altında bu tahmin daha belirsiz." : "Under 40, this estimate is less certain.") : nil
+        position = Position(estimate: favor, low: Double(years) - h.high, high: Double(years) - h.low)
         var kind: [String] = []
         if a.early { kind.append(tr ? "Erken tahmin" : "Early estimate") }
         if !a.missing.isEmpty { kind.append(tr ? (kind.isEmpty ? "Eksik girdi" : "eksik girdi") : (kind.isEmpty ? "Missing inputs" : "missing inputs")) }
