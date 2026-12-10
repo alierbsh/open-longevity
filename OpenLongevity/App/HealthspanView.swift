@@ -19,13 +19,15 @@ struct HealthspanView: View {
                     Caption(text: page.directionTitle).padding(.top, 6)
                     Card {
                         HStack(spacing: 8) {
+                            let favorable = page.directionFavorable ?? true
+                            let tint = favorable ? Theme.purple : Theme.attention
                             Text(direction)
                                 .font(.caption.weight(.heavy))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
-                                .background(Theme.purple.opacity(0.18), in: Capsule())
-                                .overlay(Capsule().stroke(Theme.purple.opacity(0.4), lineWidth: 1))
-                                .foregroundStyle(Theme.purpleText)
+                                .background(tint.opacity(0.18), in: Capsule())
+                                .overlay(Capsule().stroke(tint.opacity(0.4), lineWidth: 1))
+                                .foregroundStyle(favorable ? Theme.purpleText : Theme.attentionText)
                             if let detail = page.directionDetail {
                                 Text(detail).font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
                             }

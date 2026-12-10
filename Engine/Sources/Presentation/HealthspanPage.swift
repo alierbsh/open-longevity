@@ -59,6 +59,8 @@ public struct HealthspanPage: Sendable, Codable {
     public let directionTitle: String
     /// "Moving in your favor", with "last 4 weeks · mostly regularity" beside it.
     public let direction: String?
+    /// Whether the direction runs in the person's favor (for its color); nil without a direction.
+    public let directionFavorable: Bool?
     public let directionDetail: String?
     public let changesTitle: String
     public let changes: [ChangeCard]
@@ -100,6 +102,7 @@ public struct HealthspanPage: Sendable, Codable {
         direction = r.direction.map { d in
             d.trend == .better ? (tr ? "Lehine kayıyor" : "Moving in your favor") : (tr ? "Aleyhine kayıyor" : "Moving against you")
         }
+        directionFavorable = r.direction.map { $0.trend == .better }
         directionDetail = r.direction?.input.map { i in
             tr ? "son 4 hafta · en çok \(Self.lower(i, lang))" : "last 4 weeks · mostly \(Self.lower(i, lang))"
         }

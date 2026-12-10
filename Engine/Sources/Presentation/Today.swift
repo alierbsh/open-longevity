@@ -109,12 +109,17 @@ public struct Today: Sendable, Codable {
         guard let r = reading, let v = r.value else {
             return Chip(input: i, name: Words.input(i, lang), value: nil, unit: unit, usual: nil, zone: nil, missing: true)
         }
+        // Health gives wrist temperature in degrees; like Apple's own view it reads as the difference from the
+        // person's center (the middle of the usual range), and as degrees until that range exists.
+        let center: Double? = i == .wtemp ? r.low.flatMap { lo in r.high.map { hi in (lo + hi) / 2 } } : nil
         func show(_ x: Double) -> String {
             switch i {
             case .sleepHR: return Format.number(x, lang)
             case .hrv: return Format.number(Foundation.exp(x), lang)
             case .resp: return Format.number(x, decimals: 1, lang)
-            case .wtemp: return Format.number(x, decimals: 1, signed: true, lang)
+            case .wtemp:
+                if let c = center { return Format.number(x - c, decimals: 1, signed: true, lang) }
+                return Format.number(x, decimals: 1, lang)
             }
         }
         var usual: String?
@@ -201,7 +206,12 @@ public struct Today: Sendable, Codable {
 
     static func daytime(_ d: Snapshot.DaytimeCard, _ lang: Language) -> Line {
         let tr = lang == .tr
-        guard let v = d.restingHR else { return Line(text: Words.noData(lang), attention: false) }
+        guard let v = d.restingHR else {
+            // With a watch the value forms through the day: it needs enough still readings first.
+            if d.still == .none { return Line(text: Words.noData(lang), attention: false) }
+            return Line(text: tr ? "Bugün henüz oluşmadı; gün içinde dolar." : "Not ready yet today; fills in through the day.",
+                        attention: false)
+        }
         var text = tr ? "gündüz değeri \(Format.number(v, lang)) atım/dk" : "daytime value \(Format.number(v, lang)) bpm"
         if let e = d.stripEpisodes, e > 0 {
             text += tr ? " · \(e) kez alışılmışın üstünde" : " · above usual \(e) time\(e == 1 ? "" : "s")"

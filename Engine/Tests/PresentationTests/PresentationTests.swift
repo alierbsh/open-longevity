@@ -109,6 +109,28 @@ final class TodayTests: XCTestCase {
         XCTAssertTrue(tr.context.isEmpty)
     }
 
+    /// Health gives wrist temperature in degrees: it reads as the difference from the middle of the usual range.
+    func testWristTemperatureReadsAsDifferenceFromTheCenter() {
+        let r = Snapshot.Reading(value: 35.8, low: 35.2, high: 35.8, z: 1, state: .ready)
+        XCTAssertEqual(Today.chip(.wtemp, r, .en).value, "+0.3")
+        XCTAssertEqual(Today.chip(.wtemp, r, .en).usual, "usual \u{2212}0.3 / +0.3")
+        XCTAssertEqual(Today.chip(.wtemp, r, .tr).value, "+0,3")
+        XCTAssertEqual(Today.chip(.wtemp, r, .tr).usual, "alışılmış \u{2212}0,3 / +0,3")
+        // Before the range exists: degrees, without a sign.
+        let early = Snapshot.Reading(value: 35.8, low: nil, high: nil, z: nil, state: .calibrating)
+        XCTAssertEqual(Today.chip(.wtemp, early, .en).value, "35.8")
+    }
+
+    /// With a watch the daytime value forms through the day; without one there is nothing to wait for.
+    func testDaytimeFormsThroughTheDay() {
+        let morning = Snapshot.DaytimeCard(state: .noData, restingHR: nil, stripEpisodes: nil, still: .flagAndSteps)
+        XCTAssertEqual(Today.daytime(morning, .tr).text, "Bugün henüz oluşmadı; gün içinde dolar.")
+        XCTAssertEqual(Today.daytime(morning, .en).text, "Not ready yet today; fills in through the day.")
+        let none = Snapshot.DaytimeCard(state: .noData, restingHR: nil, stripEpisodes: nil, still: .none)
+        XCTAssertEqual(Today.daytime(none, .tr).text, "Veri yok")
+        XCTAssertEqual(Today.daytime(none, .en).text, "No data")
+    }
+
     func testCalibratingAndMissing() {
         let c = Today(Self.mockup(recovery: .calibrating, rangeNights: 6), firstDay: Self.firstDay, .tr)
         XCTAssertEqual(c.recovery.word, "Kalibre oluyor")
@@ -195,6 +217,7 @@ final class LongTermAndTrendsTests: XCTestCase {
         XCTAssertEqual(en.heading, "Last 180 days · vs. someone meeting the guidelines")
         XCTAssertEqual(tr.direction, "Lehine kayıyor")
         XCTAssertEqual(en.direction, "Moving in your favor")
+        XCTAssertEqual(en.directionFavorable, true)
         XCTAssertEqual(tr.directionDetail, "son 4 hafta · en çok düzen")
         XCTAssertEqual(en.directionDetail, "last 4 weeks · mostly regularity")
         XCTAssertEqual(en.footnote, "Only inputs where several studies point the same way. An observational estimate, not a promise.")
