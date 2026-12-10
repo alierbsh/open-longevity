@@ -57,6 +57,13 @@ jobs:
               xcrun simctl io "$UDID" screenshot "shots/$screen-$lang.png"
             done
           done
+          # Lower cards of the pages: the sleep dial, the evening before sleep, the load building up.
+          for shot in "sleep 640" "sleep 1180" "recovery 760" "recovery 1240" "load 300" "daytime 0"; do
+            set -- $shot
+            xcrun simctl launch --terminate-running-process "$UDID" $ID -OLScreen $1 -OLScroll $2 -AppleLanguages "(en)"
+            sleep 16
+            xcrun simctl io "$UDID" screenshot "shots/$1-$2-en.png"
+          done
           # Today opening: the arc draws in and the dot slides to its place.
           xcrun simctl terminate "$UDID" $ID || true
           xcrun simctl io "$UDID" recordVideo --codec h264 --force shots/today-en.mp4 &

@@ -35,6 +35,7 @@ struct DetailScreen<Content: View>: View {
     let subtitle: String
     let date: String?
     @ViewBuilder let content: () -> Content
+    @State private var position = ScrollPosition(edge: .top)
 
     var body: some View {
         ScrollView {
@@ -52,6 +53,14 @@ struct DetailScreen<Content: View>: View {
             .padding(.bottom, 32)
             // Another day from the pill: numbers roll, charts move to their new shape.
             .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: date)
+        }
+        .scrollPosition($position)
+        .task {
+            // The README's pictures of a page's lower cards.
+            if let y = ScreenshotMode.scroll {
+                try? await Task.sleep(for: .seconds(1.5))
+                position.scrollTo(y: y)
+            }
         }
         .background(ScreenBackground())
         .navigationTitle(date ?? "")

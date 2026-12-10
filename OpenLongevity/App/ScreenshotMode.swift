@@ -6,6 +6,8 @@ import Foundation
 enum ScreenshotMode {
     static let screen: String? = UserDefaults.standard.string(forKey: "OLScreen")
     static var on: Bool { screen != nil }
+    /// `-OLScroll 700`: how far down the page to start, in points.
+    static let scroll: Double? = on ? UserDefaults.standard.object(forKey: "OLScroll").flatMap { Double("\($0)") } : nil
 
     /// The tab the screen is on: 0 Today, 1 Trends, 2 Healthspan.
     static var tab: Int {

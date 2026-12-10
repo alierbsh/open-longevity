@@ -1,15 +1,112 @@
-# Open Longevity
+<p align="center">
+  <img src="docs/images/banner.svg" alt="Open Longevity: recovery, sleep, load and healthspan from your Apple Watch, read against your own ranges and computed on your iPhone." width="100%">
+</p>
 
-Open-source recovery, sleep, load and healthspan insights from the health data your Apple Watch already writes to Apple Health. Everything is computed on the device; nothing leaves the phone.
+<p align="center">
+  <a href="https://github.com/alierbsh/open-longevity/actions/workflows/app.yml"><img alt="App build" src="https://github.com/alierbsh/open-longevity/actions/workflows/app.yml/badge.svg"></a>
+  <a href="https://github.com/alierbsh/open-longevity/actions/workflows/engine.yml"><img alt="Engine tests" src="https://github.com/alierbsh/open-longevity/actions/workflows/engine.yml/badge.svg"></a>
+  <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-7C6CFF?logo=apple&logoColor=white">
+  <img alt="watchOS 10" src="https://img.shields.io/badge/watchOS-10-7C6CFF?logo=apple&logoColor=white">
+  <img alt="Swift" src="https://img.shields.io/badge/Swift-6-9D90FF?logo=swift&logoColor=white">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-B9B1FF"></a>
+</p>
 
-Status: early development. Nothing to install yet.
+Open Longevity reads what your Apple Watch already writes to Apple Health and turns it into four readings, **Recovery, Sleep, Load and Healthspan**, each measured against **your own recent nights and days** rather than a population average. Everything is worked out on your iPhone. There is no account and no server, and nothing leaves the phone.
 
-## Layout
+<p align="center">
+  <img src="docs/images/screens.png" alt="Today, Recovery, Sleep and Trends on an iPhone, with sample data" width="100%">
+</p>
 
-- `Engine/` — the score engine as a pure Swift package (no HealthKit, no UI): nights, Recovery, Sleep, Load, daytime heart rate, Health monitor and Healthspan. `swift test` runs it.
-- `Probe/` — a small test app that measures what HealthKit actually delivers on a device (background delivery, heartbeat series, widget refresh while locked).
-- `OpenLongevity/` — the iPhone app (iOS 26) and its widget: Health read into the engine, the Today, Trends and Healthspan screens, sample data until Health is connected. See `OpenLongevity/README.md`.
+<p align="center"><sub>All pictures show the app's built-in sample data: 200 days of a synthetic person, never anyone's Health data.</sub></p>
+
+## Read against yourself
+
+Every reading is a word before it is a number. The words come from where tonight sits in **your** usual range: the band is your own last 28 nights, the dot is tonight. There is no score out of 100, no percentage and no age table.
+
+<p align="center">
+  <img src="docs/images/ranges.svg" alt="Thirty nights of sleeping heart rate over the person's usual range, tonight inside it" width="100%">
+</p>
+
+| | What it reads | Measured against |
+|---|---|---|
+| **Recovery** | Four overnight inputs: HRV (RMSSD from the watch's beat-to-beat series), sleeping heart rate, breathing rate and wrist temperature | Your last 28 nights; ±1 spread is *usual*, ±2 *near*, beyond that *far* |
+| **Sleep** | Last night's main sleep, its stages, the last 14 nights' windows and how regular they are | Your typical night (median of the last 90) |
+| **Load** | Heart-rate load from workouts and clear effort outside them, day by day and over 7 days | Your usual week (15th–85th percentile of the 8 before) |
+| **Daytime** | Heart rate while still, hour by hour | The usual value at that hour over your last 28 days |
+| **Night vitals** | Six overnight vitals | A flag when at least two leave their range in their bad direction (on screen only, never a notification) |
+| **Healthspan** | A health age from steps, activity, strength, sleep length and regularity, resting heart rate and VO₂ max, with its range and the changes worth the most years | Published dose–response curves and someone meeting the guidelines |
+| **Trends** | Each metric over 30 days to a year, what changed in the last four weeks, and what is seen together with your habits | Your own history; associations, never causes |
+
+## Behind every card
+
+Tap a card and it grows into its page. Every chart can be read by touch: hold it and slide, and the value under your finger appears above it, with a light tick at each point.
+
+<p align="center">
+  <img src="docs/images/details.png" alt="The Recovery, Sleep and Load pages" width="100%">
+</p>
+
+- **Recovery**: each input over 14 nights against tonight's range, heart rate through the night over the deep-sleep stretches, the evening before sleep against your usual evening, and the last 30 mornings.
+- **Sleep**: a four-lane hypnogram, the share of each stage, the last 14 nights as floating bars with tonight's bedtime window, and a 24-hour dial with one ring per night, oldest inside.
+- **Load**: the week day by day, today as it built up since midnight against today's range, each workout with its minutes in the watch's heart-rate zones, and eight weeks against your usual week.
+- **Earlier days**: the day pill at the top opens yesterday and every day before it, with the same pages.
+
+<p align="center">
+  <img src="docs/images/opening.gif" alt="Today opening: the arc draws in and the night's dot slides to its place" width="320">
+</p>
+
+## Made to be read by everyone
+
+- **VoiceOver** says what every chart shows and reads it in a sentence; series charts play as **Audio Graphs**.
+- **Dynamic Type**: the text follows the phone's text size, and cards reflow at the accessibility sizes.
+- **Calm view** (Settings) keeps the words on Today and the numbers on the pages behind it.
+- **Reduce Motion** turns the opening animations off; the only haptic the app adds is the tick while reading a chart.
+- **Turkish and English**, following the phone or the app's own language setting.
+
+## Home Screen, Lock Screen and Apple Watch
+
+- **Widgets**: Today (Recovery, with Sleep and Load at medium size), **Steps** (today's count against your usual count by this time of day, kept current through the day), Sleep, Load and Healthspan, each also on the Lock Screen.
+- **Apple Watch**: an app with four pages and complications for Recovery, Sleep and Load. The watch shows what the phone sends; it computes nothing of its own.
+
+## Private by design
+
+- Open Longevity **only reads** Apple Health; it never writes to it.
+- The day ledger it keeps is stored on the phone with complete file protection, like Health itself: unreadable while the phone is locked.
+- There is **no network code** in the app: no account, no analytics, no server.
+- The widgets show a small summary the app writes after each update; only the Steps widget reads Health itself, on the phone, and only while the phone is unlocked.
+
+## How it works
+
+```mermaid
+flowchart LR
+    H[(Apple Health)] -->|read only| R[HealthReader]
+    R --> L[Day ledger<br/>on the phone]
+    L --> E["Engine<br/>nights · Recovery · Sleep · Load<br/>daytime · vitals · Healthspan"]
+    E --> P["Presentation<br/>words and numbers, Turkish and English"]
+    P --> A[iPhone app]
+    P --> W[Widgets]
+    P --> WA[Apple Watch]
+```
+
+The first run reads up to 400 days of history once (a few minutes); after that each update reads only the days it needs. Health wakes the app when new samples arrive, but only while the phone is unlocked, so the morning's numbers come with the first unlock.
+
+| Folder | What is in it |
+|---|---|
+| [`Engine/`](Engine) | A Swift package with no HealthKit and no UI: **Engine** (the computations), **Presentation** (every sentence on screen, in both languages), **Sync** (the ledger and the widget summary) and **SyntheticHealth** (the sample person). `swift test` runs on macOS and Linux. |
+| [`OpenLongevity/`](OpenLongevity) | The iPhone app, its widgets, the Apple Watch app and its complications: reading Health, background updates, SwiftUI and WidgetKit. |
+| [`Probe/`](Probe) | A small app that measured what HealthKit actually delivers on a device (background delivery, beat-to-beat series, widget refresh while locked). |
+
+## Build and run
+
+1. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`.
+2. In `OpenLongevity/`, copy `Local.xcconfig.example` to `Local.xcconfig` and put your Apple Developer team ID in it.
+3. Run `xcodegen generate`, open `OpenLongevity.xcodeproj`, pick your iPhone and run. For the watch, run the `OpenLongevityWatch` scheme on a watch in Developer Mode.
+
+iOS 26 or later on iPhone, watchOS 10 or later on the watch. The app starts with its sample data; Settings → Connect Health switches to yours. The engine's tests need only Swift: `cd Engine && swift test`.
+
+## Not a medical device
+
+Open Longevity is not a medical device and is not meant for diagnosis or treatment. It describes your data against your own history; it does not tell you what is normal for anyone else.
 
 ## License
 
-MIT — see `LICENSE`.
+MIT, see [`LICENSE`](LICENSE).

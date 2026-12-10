@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12141B"/><stop offset="1" stop-color="#0B0C12"/></linearGradient>
+    <filter id="shine" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
+    <clipPath id="round"><rect width="1280" height="360" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)">
+    <rect width="1280" height="360" fill="url(#bg)"/>
+    <rect x="0.5" y="0.5" width="1279" height="359" fill="none" stroke="#FFFFFF" stroke-opacity="0.07" rx="24"/>
+    <text x="70" y="46" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="1" fill="#9A9FAE">SLEEPING HEART RATE · LAST 30 NIGHTS</text>
+    <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#9A9FAE">
+      <rect x="900" y="34" width="14" height="14" rx="3" fill="#7C6CFF" fill-opacity="0.35"/>
+      <text x="920" y="46">usual range</text>
+      <circle cx="1030" cy="41" r="5" fill="#FF9F0A"/>
+      <text x="1042" y="46">outside it</text>
+      <circle cx="1130" cy="41" r="6" fill="#FFFFFF"/>
+      <text x="1142" y="46">tonight</text>
+    </g>
+    <rect x="70" y="163.3" width="1130" height="58.5" rx="8" fill="#7C6CFF" fill-opacity="0.22"/>
+    <polyline points="70.0,224.7 109.0,223.8 147.9,171.0 186.9,257.1 225.9,194.6 264.8,256.0 303.8,158.5 342.8,184.6 381.7,151.1 420.7,205.1 459.7,178.9 498.6,198.8 537.6,211.9 576.6,186.3 615.5,227.0 654.5,200.8 693.4,170.2 732.4,188.8 771.4,202.4 810.3,126.9 849.3,188.8 888.3,207.5 927.2,185.8 966.2,205.7 1005.2,201.7 1044.1,200.7 1083.1,131.6 1122.1,189.8 1161.0,185.4 1200.0,206.8" fill="none" stroke="#C9CCD8" stroke-opacity="0.6" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="70.0" cy="224.7" r="5" fill="#FF9F0A"/><circle cx="109.0" cy="223.8" r="5" fill="#FF9F0A"/><circle cx="147.9" cy="171.0" r="5" fill="#C9CCD8"/><circle cx="186.9" cy="257.1" r="5" fill="#FF9F0A"/><circle cx="225.9" cy="194.6" r="5" fill="#C9CCD8"/><circle cx="264.8" cy="256.0" r="5" fill="#FF9F0A"/><circle cx="303.8" cy="158.5" r="5" fill="#FF9F0A"/><circle cx="342.8" cy="184.6" r="5" fill="#C9CCD8"/><circle cx="381.7" cy="151.1" r="5" fill="#FF9F0A"/><circle cx="420.7" cy="205.1" r="5" fill="#C9CCD8"/><circle cx="459.7" cy="178.9" r="5" fill="#C9CCD8"/><circle cx="498.6" cy="198.8" r="5" fill="#C9CCD8"/><circle cx="537.6" cy="211.9" r="5" fill="#C9CCD8"/><circle cx="576.6" cy="186.3" r="5" fill="#C9CCD8"/><circle cx="615.5" cy="227.0" r="5" fill="#FF9F0A"/><circle cx="654.5" cy="200.8" r="5" fill="#C9CCD8"/><circle cx="693.4" cy="170.2" r="5" fill="#C9CCD8"/><circle cx="732.4" cy="188.8" r="5" fill="#C9CCD8"/><circle cx="771.4" cy="202.4" r="5" fill="#C9CCD8"/><circle cx="810.3" cy="126.9" r="5" fill="#FF9F0A"/><circle cx="849.3" cy="188.8" r="5" fill="#C9CCD8"/><circle cx="888.3" cy="207.5" r="5" fill="#C9CCD8"/><circle cx="927.2" cy="185.8" r="5" fill="#C9CCD8"/><circle cx="966.2" cy="205.7" r="5" fill="#C9CCD8"/><circle cx="1005.2" cy="201.7" r="5" fill="#C9CCD8"/><circle cx="1044.1" cy="200.7" r="5" fill="#C9CCD8"/><circle cx="1083.1" cy="131.6" r="5" fill="#FF9F0A"/><circle cx="1122.1" cy="189.8" r="5" fill="#C9CCD8"/><circle cx="1161.0" cy="185.4" r="5" fill="#C9CCD8"/>
+    <circle cx="1200.0" cy="206.8" r="13" fill="#FFFFFF" opacity="0.6" filter="url(#shine)"/>
+    <circle cx="1200.0" cy="206.8" r="11" fill="#12141B"/>
+    <circle cx="1200.0" cy="206.8" r="7" fill="#FFFFFF"/>
+    <text x="70" y="338" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#C9CCD8">The band is this person's own last 28 nights. Tonight sits inside it, so this input reads as usual. No age table, no population average.</text>
+  </g>
+</svg>
