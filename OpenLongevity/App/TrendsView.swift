@@ -38,7 +38,7 @@ struct MetricChips: View {
                 ForEach(names.indices, id: \.self) { i in
                     Button { withAnimation(.easeInOut(duration: 0.2)) { selected = i } } label: {
                         Text(names[i])
-                            .font(.system(size: 13, weight: .bold))
+                            .scaledFont(13, .bold)
                             .foregroundStyle(i == selected ? Color.white : Color(hex: 0xD9DCE5))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
@@ -62,7 +62,7 @@ struct PeriodPicker: View {
             ForEach(labels.indices, id: \.self) { i in
                 Button { withAnimation(.easeInOut(duration: 0.2)) { selected = i } } label: {
                     Text(labels[i])
-                        .font(.system(size: 13, weight: .bold))
+                        .scaledFont(13, .bold)
                         .foregroundStyle(i == selected ? Color.white : Theme.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 7)
@@ -81,6 +81,12 @@ struct MetricChart: View {
     let days: Int
     let lang: Language
 
+    /// Day `i` of the period under the finger; nil on a day with nothing measured.
+    func tip(_ points: [TrendsPage.Point], _ i: Int) -> String? {
+        guard i < points.count, points[i].value != nil || points[i].mean != nil else { return nil }
+        return metric.tip(points[i], date: page.date(daysAgo: points.count - 1 - i, lang) ?? "", lang)
+    }
+
     var body: some View {
         let s = metric.summary(days: days, lang)
         let points = Array(metric.days.suffix(days))
@@ -90,17 +96,17 @@ struct MetricChart: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Caption(text: metric.caption)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(s.value ?? "–").font(.system(size: 44, weight: .heavy)).monospacedDigit().tracking(-1)
+                        Text(s.value ?? "–").scaledFont(44, .heavy).monospacedDigit().tracking(-1)
                             .foregroundStyle(Theme.label).lineLimit(1).minimumScaleFactor(0.5)
                         if !metric.unit.isEmpty {
-                            Text(metric.unit).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.secondary)
+                            Text(metric.unit).scaledFont(15, .bold).foregroundStyle(Theme.secondary)
                         }
                     }
                 }
                 Spacer(minLength: 8)
                 if let change = s.change {
                     Text(change)
-                        .font(.system(size: 12, weight: .heavy)).monospacedDigit()
+                        .scaledFont(12, .heavy).monospacedDigit()
                         .foregroundStyle(Theme.purpleText)
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .background(Theme.purple.opacity(0.18), in: Capsule())
@@ -112,8 +118,16 @@ struct MetricChart: View {
             SeriesChart(points: points, page: page, days: days, lang: lang)
                 .frame(height: 200)
                 .padding(.top, 10)
+                // Touch and hold to read a day; VoiceOver reads the period and plays it as an audio graph.
+                .scrubbing(count: points.count, x: { i, w in SeriesChart.x(i, count: points.count, width: w) },
+                           tip: { i in tip(points, i) })
+                .chartAccessibility(metric.caption, metric.spoken(days: days, lang),
+                                    points: points.indices.compactMap { i in
+                                        guard let v = points[i].value ?? points[i].mean, let t = tip(points, i) else { return nil }
+                                        return (t, v)
+                                    })
             Text(page.chartNote)
-                .font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                .scaledFont(13).foregroundStyle(Theme.secondary)
                 .padding(.top, 6).padding(.horizontal, 4)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -128,9 +142,15 @@ struct SeriesChart: View {
     let days: Int
     let lang: Language
 
+    static let x0 = 24.0
+
+    static func x(_ i: Int, count n: Int, width w: CGFloat) -> CGFloat {
+        x0 + Double(i) * (w - x0) / Double(max(n - 1, 1))
+    }
+
     var body: some View {
         GeometryReader { g in
-            let x0 = 24.0, w = g.size.width, plot = g.size.height - 18
+            let x0 = Self.x0, w = g.size.width, plot = g.size.height - 18
             let values = points.flatMap { [$0.value, $0.mean, $0.low, $0.high].compactMap { $0 } }
             let lo = values.min() ?? 0, hi = values.max() ?? 1
             let pad = max((hi - lo) * 0.08, 0.5)
@@ -147,7 +167,7 @@ struct SeriesChart: View {
                 }
                 .stroke(Color.white.opacity(0.07), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
                 ForEach(grid, id: \.self) { v in
-                    Text(Self.label(v)).font(.system(size: 10)).foregroundStyle(Theme.secondary).position(x: 10, y: y(v))
+                    Text(Self.label(v)).scaledFont(10).foregroundStyle(Theme.secondary).position(x: 10, y: y(v))
                 }
                 ForEach(Self.runs(points.indices.map { points[$0].low != nil && points[$0].high != nil }), id: \.lowerBound) { run in
                     Path { p in
@@ -179,10 +199,10 @@ struct SeriesChart: View {
                     Text(page.date(daysAgo: n / 2, lang) ?? "").position(x: x(n / 2), y: plot + 10)
                     Text(page.date(daysAgo: 0, lang) ?? "").position(x: w - 14, y: plot + 10)
                 }
-                .font(.system(size: 10)).foregroundStyle(Theme.secondary)
+                .scaledFont(10).foregroundStyle(Theme.secondary)
             }
         }
-        .accessibilityHidden(true)
+        .chartTextLimit()
     }
 
     /// Consecutive indices where `on` holds.
@@ -222,19 +242,19 @@ struct ChangesCard: View {
     var body: some View {
         DesignCard(padding: EdgeInsets(top: 4, leading: 14, bottom: 4, trailing: 14)) {
             if page.changes.isEmpty {
-                Text(page.noChange).font(.system(size: 14)).foregroundStyle(Theme.soft).padding(.vertical, 12)
+                Text(page.noChange).scaledFont(14).foregroundStyle(Theme.soft).padding(.vertical, 12)
             }
             ForEach(page.changes.indices, id: \.self) { i in
                 let c = page.changes[i]
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.up.right")
-                        .font(.system(size: 14, weight: .bold))
+                        .scaledFont(14, .bold)
                         .foregroundStyle(c.favorable ? Theme.healthspan : Theme.attentionText)
                         .frame(width: 34, height: 34)
                         .background((c.favorable ? Theme.purple : Theme.attention).opacity(c.favorable ? 0.18 : 0.16), in: Circle())
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(c.title).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.label)
-                        Text(c.detail).font(.system(size: 13)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(c.title).scaledFont(15, .bold).foregroundStyle(Theme.label)
+                        Text(c.detail).scaledFont(13).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                 }
@@ -256,20 +276,21 @@ struct EffectsCard: View {
                 Spacer()
                 Text(page.better)
             }
-            .font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.secondary)
+            .scaledFont(11, .bold).foregroundStyle(Theme.secondary)
             ForEach(page.effects.indices, id: \.self) { i in
                 let e = page.effects[i]
                 if i > 0 { Divider().overlay(Color.white.opacity(0.06)) }
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(e.title).font(.system(size: 13, weight: .bold)).foregroundStyle(e.clear ? Theme.label : Theme.secondary)
+                        Text(e.title).scaledFont(13, .bold).foregroundStyle(e.clear ? Theme.label : Theme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(e.detail).font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
+                        Text(e.detail).scaledFont(11).monospacedDigit().foregroundStyle(Theme.secondary)
                     }
                     .frame(width: 142, alignment: .leading)
                     GeometryReader { g in
                         let w = g.size.width
                         let share = { (v: Double) in (v + 1) / 2 * w }
+                        // The estimate and its interval are in the detail line beside it.
                         ZStack(alignment: .leading) {
                             Rectangle().fill(Color.white.opacity(0.18)).frame(width: 1, height: 22).offset(x: w / 2)
                             Capsule().fill(e.clear ? Theme.purpleLight : Theme.secondary.opacity(0.45))
@@ -283,11 +304,13 @@ struct EffectsCard: View {
                         .frame(height: 22)
                     }
                     .frame(height: 22)
+                    .accessibilityHidden(true)
                 }
                 .padding(.vertical, 9)
+                .accessibilityElement(children: .combine)
             }
             Text(page.effectsNote)
-                .font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                .scaledFont(13).foregroundStyle(Theme.secondary)
                 .padding(.top, 8)
                 .fixedSize(horizontal: false, vertical: true)
         }

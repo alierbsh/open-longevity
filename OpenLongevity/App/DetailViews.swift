@@ -12,13 +12,13 @@ struct DetailView: View {
     let kind: DetailKind
 
     var body: some View {
-        if let board = model.board {
+        if let details = model.shownDetails, let today = model.shownToday {
             switch kind {
-            case .recovery: RecoveryDetailView(d: board.details.recovery, hero: board.today.hero)
-            case .sleep: SleepDetailView(d: board.details.sleep)
-            case .load: LoadDetailView(d: board.details.load)
-            case .daytime: DaytimeDetailView(d: board.details.daytime)
-            case .vitals: VitalsDetailView(d: board.details.vitals)
+            case .recovery: RecoveryDetailView(d: details.recovery, hero: today.hero)
+            case .sleep: SleepDetailView(d: details.sleep)
+            case .load: LoadDetailView(d: details.load)
+            case .daytime: DaytimeDetailView(d: details.daytime)
+            case .vitals: VitalsDetailView(d: details.vitals)
             }
         } else {
             ProgressView()
@@ -26,8 +26,11 @@ struct DetailView: View {
     }
 }
 
-/// A pushed page: the system back button, the date as the bar's title, then a line and a big title.
+/// A pushed page: the system back button, the date as the bar's title with the day pill beside it, then a line
+/// and a big title.
 struct DetailScreen<Content: View>: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     let subtitle: String
     let date: String?
@@ -37,8 +40,9 @@ struct DetailScreen<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(subtitle).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.secondary)
-                    Text(title).font(.system(size: 34, weight: .heavy)).foregroundStyle(Theme.label)
+                    Text(subtitle).scaledFont(13, .semibold).monospacedDigit().foregroundStyle(Theme.secondary)
+                        .contentTransition(.numericText())
+                    Text(title).scaledFont(34, .heavy).foregroundStyle(Theme.label)
                 }
                 .padding(.horizontal, 4)
                 .padding(.top, 4)
@@ -46,12 +50,29 @@ struct DetailScreen<Content: View>: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
+            // Another day from the pill: numbers roll, charts move to their new shape.
+            .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: date)
         }
         .background(ScreenBackground())
         .navigationTitle(date ?? "")
         .navigationBarTitleDisplayMode(.inline)
         // The tab's own page hides the bar; this page keeps it for the back button and the swipe back.
         .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            // The day pill (design): earlier and later days; the bar gives it its glass.
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { model.step(-1) } label: { Image(systemName: "chevron.left") }
+                    .disabled(!model.canGoBack)
+                    .accessibilityLabel(model.tr ? "Önceki gün" : "Previous day")
+                if model.shownDay != nil {
+                    Button(model.tr ? "Bugün" : "Today") { model.showDay(nil) }
+                        .accessibilityLabel(model.tr ? "Bugüne dön" : "Back to today")
+                }
+                Button { model.step(1) } label: { Image(systemName: "chevron.right") }
+                    .disabled(!model.canGoForward)
+                    .accessibilityLabel(model.tr ? "Sonraki gün" : "Next day")
+            }
+        }
     }
 }
 
@@ -62,7 +83,7 @@ struct Note: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 13))
+            .scaledFont(13)
             .foregroundStyle(Theme.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -76,27 +97,32 @@ struct Legend: View {
             ForEach(items.indices, id: \.self) { i in
                 HStack(spacing: 5) {
                     RoundedRectangle(cornerRadius: 2).fill(items[i].0).frame(width: 10, height: 10)
-                    Text(items[i].1).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    Text(items[i].1).scaledFont(11, .semibold).foregroundStyle(Theme.secondary)
                 }
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
 struct FactsRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let facts: [Details.Fact]
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
             ForEach(facts.indices, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(facts[i].value).font(.system(size: 18, weight: .bold)).monospacedDigit().foregroundStyle(Theme.label)
-                    Text(facts[i].label).font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(2)
+                    Text(facts[i].value).scaledFont(18, .bold).monospacedDigit().foregroundStyle(Theme.label)
+                        .contentTransition(.numericText())
+                    Text(facts[i].label).scaledFont(12).foregroundStyle(Theme.secondary).lineLimit(2)
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Theme.line, lineWidth: 1))
+                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -109,7 +135,7 @@ struct HowCard: View {
     var body: some View {
         DesignCard {
             Caption(text: title)
-            Text(text).font(.system(size: 15)).foregroundStyle(Theme.soft).padding(.top, 6).fixedSize(horizontal: false, vertical: true)
+            Text(text).scaledFont(15).foregroundStyle(Theme.soft).padding(.top, 6).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -146,27 +172,32 @@ struct ScaleBar: View {
             if !labels.isEmpty {
                 HStack {
                     ForEach(labels.indices, id: \.self) { i in
-                        Text(labels[i]).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.secondary)
+                        Text(labels[i]).scaledFont(10, .semibold).foregroundStyle(Theme.secondary)
                         if i < labels.count - 1 { Spacer() }
                     }
                 }
             }
         }
+        // The value and its range are written beside the bar; the bar only draws them.
         .accessibilityHidden(true)
     }
 }
 
-/// A short series over its usual band: dots outside the band orange, the last one white.
+/// A short series over its usual band: dots outside the band orange, the last one white. Touch and hold to read.
 struct BandSeries: View {
     let series: Details.Series
     var mean: [Double?]? = nil
     var dots = true
+    var title = ""
+    var summary: String? = nil
+
+    static func x(_ i: Int, count n: Int, width w: CGFloat) -> CGFloat { 4 + Double(i) * (w - 8) / Double(max(n - 1, 1)) }
 
     var body: some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             let n = series.points.count
-            let x = { (i: Int) in 4 + Double(i) * (w - 8) / Double(max(n - 1, 1)) }
+            let x = { (i: Int) in Self.x(i, count: n, width: w) }
             let y = { (v: Double) in 4 + (1 - v) * (h - 8) }
             ZStack(alignment: .topLeading) {
                 if let lo = series.bandLow, let hi = series.bandHigh {
@@ -191,7 +222,9 @@ struct BandSeries: View {
                 }
             }
         }
-        .accessibilityHidden(true)
+        .scrubbing(count: series.points.count, x: { i, w in Self.x(i, count: series.points.count, width: w) },
+                   tip: { series.tip($0) })
+        .chartAccessibility(title, summary ?? series.summary, points: series.spokenPoints)
     }
 
     static func line(_ points: [Double?], x: (Int) -> Double, y: (Double) -> Double) -> Path {
@@ -215,9 +248,13 @@ struct RecoveryDetailView: View {
     var body: some View {
         DetailScreen(title: d.title, subtitle: d.subtitle, date: d.date) {
             DesignCard(glow: Theme.purple, glowCenter: UnitPoint(x: 0.5, y: 0.18), glowStrength: 0.30, radius: 26) {
-                HeroArc(position: d.position, word: d.word, evidence: d.evidence, below: hero.below, above: hero.above)
+                HeroArc(position: d.position, word: d.word, evidence: d.evidence, below: hero.below, above: hero.above,
+                        style: d.progress != nil ? .calibrating : (d.position == nil ? .empty : .normal))
                     .frame(width: 300, height: 176)
                     .frame(maxWidth: .infinity)
+                if let n = d.progress {
+                    CalibrationDots(done: n, text: nil).padding(.top, 6)
+                }
                 if d.legend.count == 3 {
                     Legend(items: [(Theme.purple, d.legend[0]), (Theme.purple.opacity(0.30), d.legend[1]),
                                    (Color(hex: 0x252936), d.legend[2])])
@@ -233,7 +270,7 @@ struct RecoveryDetailView: View {
                     Legend(items: [(Theme.purple.opacity(0.35), d.inputsLegend)])
                 }
                 ForEach(d.inputs.indices, id: \.self) { i in
-                    InputRowView(row: d.inputs[i]).padding(.top, 12)
+                    InputRowView(row: d.inputs[i], title: d.inputs[i].name + " · " + d.inputsTitle).padding(.top, 12)
                     if i < d.inputs.count - 1 { Divider().overlay(Theme.line).padding(.top, 10) }
                 }
                 Note(text: d.inputsNote).padding(.top, 10)
@@ -247,21 +284,23 @@ struct RecoveryDetailView: View {
                             Legend(items: [(Theme.label, d.nightLegend[0]), (Theme.sleep.opacity(0.5), d.nightLegend[1])])
                         }
                     }
-                    Text(night.summary).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.soft).padding(.top, 8)
-                    NightCurveView(curve: night).frame(height: 130).padding(.top, 8)
+                    Text(night.summary).scaledFont(15, .semibold).foregroundStyle(Theme.soft).padding(.top, 8)
+                        .contentTransition(.numericText())
+                    NightCurveView(curve: night, title: d.nightTitle).frame(height: 130).padding(.top, 8)
                 }
             }
             DesignCard {
                 Caption(text: d.contextTitle)
-                Text(d.sleepName).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.label).padding(.top, 8)
-                Text(d.sleepSentence).font(.system(size: 14)).foregroundStyle(Theme.soft).padding(.top, 2)
+                Text(d.sleepName).scaledFont(15, .bold).foregroundStyle(Theme.label).padding(.top, 8)
+                Text(d.sleepSentence).scaledFont(14).foregroundStyle(Theme.soft).padding(.top, 2)
                     .fixedSize(horizontal: false, vertical: true)
-                SleepBars(bars: d.sleepBars, typical: d.sleepTypical, labels: d.dayLabels)
+                SleepBars(bars: d.sleepBars, typical: d.sleepTypical, labels: d.dayLabels, tips: d.sleepTips ?? [],
+                          title: d.sleepName, summary: d.sleepSentence)
                     .frame(height: 86)
                     .padding(.top, 10)
                 if let evening = d.evening {
-                    Text(d.eveningName).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.label).padding(.top, 12)
-                    Text(evening).font(.system(size: 14)).foregroundStyle(Theme.soft).padding(.top, 2)
+                    Text(d.eveningName).scaledFont(15, .bold).foregroundStyle(Theme.label).padding(.top, 12)
+                    Text(evening).scaledFont(14).foregroundStyle(Theme.soft).padding(.top, 2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Note(text: d.contextNote).padding(.top, 10)
@@ -274,7 +313,8 @@ struct RecoveryDetailView: View {
                         Legend(items: [(Theme.label, d.monthLegend[0]), (Theme.purple.opacity(0.35), d.monthLegend[1])])
                     }
                 }
-                BandSeries(series: d.month, mean: d.monthMean).frame(height: 110).padding(.top, 10)
+                BandSeries(series: d.month, mean: d.monthMean, title: d.monthTitle, summary: d.monthSummary)
+                    .frame(height: 110).padding(.top, 10)
                 Note(text: d.monthNote).padding(.top, 8)
             }
             HowCard(title: d.howTitle, text: d.how)
@@ -283,28 +323,34 @@ struct RecoveryDetailView: View {
 }
 
 struct InputRowView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let row: Details.InputRow
+    var title = ""
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                                  : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary)
+                Text(row.name).scaledFont(13, .semibold).foregroundStyle(Theme.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(row.value ?? "–").font(.system(size: 20, weight: .bold)).monospacedDigit().foregroundStyle(Theme.label)
-                    Text(row.unit).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    Text(row.value ?? "–").scaledFont(20, .bold).monospacedDigit().foregroundStyle(Theme.label)
+                        .contentTransition(.numericText())
+                    Text(row.unit).scaledFont(11, .semibold).foregroundStyle(Theme.secondary)
                 }
                 if let range = row.range {
-                    Text(range).font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary).lineLimit(1)
+                    Text(range).scaledFont(11).monospacedDigit().foregroundStyle(Theme.secondary).lineLimit(1)
                 }
                 if let tag = row.tag {
                     Text(tag)
-                        .font(.system(size: 11, weight: .bold))
+                        .scaledFont(11, .bold)
                         .foregroundStyle(row.zone == .far ? Theme.attentionText : Theme.purpleText)
                         .padding(.top, 2)
                 }
             }
-            .frame(width: 112, alignment: .leading)
-            BandSeries(series: row.series).frame(height: 62)
+            .frame(width: typeSize.isAccessibilitySize ? nil : 112, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            BandSeries(series: row.series, title: title).frame(height: 62)
         }
     }
 }
@@ -312,6 +358,7 @@ struct InputRowView: View {
 /// Heart rate through the night in 5-minute medians over the deep-sleep stretches.
 struct NightCurveView: View {
     let curve: Details.NightCurve
+    var title = ""
 
     var body: some View {
         GeometryReader { g in
@@ -331,13 +378,23 @@ struct NightCurveView: View {
                     }
                 }
                 .stroke(Theme.label, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-                Text(curve.onset).font(.system(size: 10)).monospacedDigit().foregroundStyle(Theme.secondary)
+                Text(curve.onset).scaledFont(10).monospacedDigit().foregroundStyle(Theme.secondary)
                     .position(x: 16, y: h + 10)
-                Text(curve.wake).font(.system(size: 10)).monospacedDigit().foregroundStyle(Theme.secondary)
+                Text(curve.wake).scaledFont(10).monospacedDigit().foregroundStyle(Theme.secondary)
                     .position(x: w - 16, y: h + 10)
             }
         }
-        .accessibilityHidden(true)
+        .chartTextLimit()
+        .scrubbing(count: curve.points.count, x: { i, w in
+            curve.points[i].count == 2 ? min(max(curve.points[i][0], 0), 1) * w : nil
+        }, tip: { i in
+            guard let tips = curve.tips, i < tips.count else { return nil }
+            return tips[i]
+        })
+        .chartAccessibility(title, curve.summary, points: curve.points.indices.compactMap { i in
+            guard let tips = curve.tips, i < tips.count, curve.points[i].count == 2 else { return nil }
+            return (tips[i], curve.points[i][1])
+        })
     }
 }
 
@@ -346,6 +403,11 @@ struct SleepBars: View {
     let bars: [Double?]
     let typical: Double?
     let labels: [String]
+    var tips: [String?] = []
+    var title = ""
+    var summary: String? = nil
+
+    static func x(_ i: Int, count n: Int, width w: CGFloat) -> CGFloat { w / Double(max(n, 1)) * (Double(i) + 0.5) }
 
     var body: some View {
         GeometryReader { g in
@@ -359,7 +421,7 @@ struct SleepBars: View {
                         .frame(width: slot * 0.56, height: max(v * h, bars[i] == nil ? 0 : 2))
                         .position(x: slot * (Double(i) + 0.5), y: h - max(v * h, 2) / 2)
                     if i < labels.count {
-                        Text(labels[i]).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.secondary)
+                        Text(labels[i]).scaledFont(10, .semibold).foregroundStyle(Theme.secondary)
                             .position(x: slot * (Double(i) + 0.5), y: h + 10)
                     }
                 }
@@ -372,13 +434,20 @@ struct SleepBars: View {
                 }
             }
         }
-        .accessibilityHidden(true)
+        .chartTextLimit()
+        .scrubbing(count: bars.count, x: { i, w in Self.x(i, count: bars.count, width: w) },
+                   tip: { i in i < tips.count ? tips[i] : nil })
+        .chartAccessibility(title, summary, points: bars.indices.compactMap { i in
+            guard let v = bars[i], i < tips.count, let t = tips[i] else { return nil }
+            return (t, v)
+        })
     }
 }
 
 // MARK: - Sleep
 
 struct SleepDetailView: View {
+    @EnvironmentObject var model: AppModel
     let d: Details.SleepDetail
 
     var body: some View {
@@ -386,60 +455,73 @@ struct SleepDetailView: View {
             DesignCard(glow: Theme.sleep, glowStrength: 0.22) {
                 Caption(text: d.durationLabel)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(d.duration ?? "–").font(.system(size: 48, weight: .heavy)).monospacedDigit().foregroundStyle(Theme.label)
-                    Text(d.unit).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    Text(d.duration ?? "–").scaledFont(48, .heavy).monospacedDigit().foregroundStyle(Theme.label)
+                        .contentTransition(.numericText())
+                    Text(d.unit).scaledFont(15, .semibold).foregroundStyle(Theme.secondary)
                     Spacer()
-                    Text(d.word).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.label)
+                    Text(d.word).scaledFont(20, .bold).foregroundStyle(Theme.label)
                 }
                 .padding(.top, 2)
-                Text(d.sentence).font(.system(size: 14)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                Text(d.sentence).scaledFont(14).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 ScaleBar(value: d.scaleValue, band: d.scaleBand, color: Theme.sleep, labels: d.scaleLabels).padding(.top, 12)
                 FactsRow(facts: d.facts).padding(.top, 12)
             }
             if !d.stageRows.isEmpty {
-                DesignCard {
-                    HStack {
-                        Caption(text: d.stagesTitle)
-                        Spacer()
-                        Text(d.stagesTag).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
-                    }
-                    StagesBar(stages: d.stages).frame(height: 54).padding(.top, 10)
-                    ForEach(d.stageRows.indices, id: \.self) { i in
-                        let row = d.stageRows[i]
-                        HStack {
-                            Circle().fill(StagesBar.color(row.stage)).frame(width: 8, height: 8)
-                            Text(row.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.label)
-                            Spacer()
-                            Text(row.duration).font(.system(size: 15, weight: .bold)).monospacedDigit().foregroundStyle(Theme.label)
-                            Text(row.share).font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.secondary)
-                                .frame(width: 84, alignment: .trailing)
-                        }
-                        .padding(.top, 10)
-                    }
-                    Note(text: d.stagesNote).padding(.top, 10)
-                }
+                StagesCard(d: d)
             }
             DesignCard {
                 HStack {
                     Caption(text: d.windowsTitle)
                     Spacer()
                     if d.windowsLegend.count == 2 {
-                        Legend(items: [(Theme.sleep, d.windowsLegend[0]), (Theme.purple.opacity(0.4), d.windowsLegend[1])])
+                        HStack(spacing: 12) {
+                            HStack(spacing: 5) {
+                                RoundedRectangle(cornerRadius: 3).fill(Theme.sleep.opacity(0.6)).frame(width: 6, height: 12)
+                                Text(d.windowsLegend[0])
+                            }
+                            HStack(spacing: 5) {
+                                RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.14)).frame(width: 12, height: 8)
+                                Text(d.windowsLegend[1])
+                            }
+                        }
+                        .scaledFont(11, .semibold)
+                        .foregroundStyle(Theme.secondary)
+                        .accessibilityElement(children: .combine)
                     }
                 }
-                WindowsChart(windows: d.windows, bedtime: d.bedtime, labels: d.windowsLabels)
-                    .frame(height: Double(d.windows.count) * 11 + 22)
+                WindowsChart(windows: d.windows, bedtime: d.bedtime, dates: d.windowDates ?? [], tips: d.windowTips ?? [],
+                             last: d.duration, title: d.windowsTitle, summary: d.windowsNote)
+                    .frame(height: 196)
                     .padding(.top, 10)
                 Note(text: d.windowsNote).padding(.top, 8)
             }
-            NavigationLink(value: DetailKind.vitals) {
+            if let title = d.dialTitle {
+                DesignCard {
+                    HStack {
+                        Caption(text: title)
+                        Spacer()
+                        if let legend = d.dialLegend {
+                            Text(legend).scaledFont(11).foregroundStyle(Theme.secondary)
+                        }
+                    }
+                    RegularityDial(windows: d.windows, bedtime: d.bedtime, center: d.dialCenter, centerLabel: d.dialCenterLabel)
+                        .frame(height: 256)
+                        .padding(.top, 8)
+                        .chartAccessibility(title, d.dialSummary)
+                    if let facts = d.dialFacts, !facts.isEmpty {
+                        FactsRow(facts: facts).padding(.top, 10)
+                    }
+                    if let note = d.dialNote { Note(text: note).padding(.top, 8) }
+                }
+            }
+            NavigationLink(value: PlainDetail(kind: .vitals)) {
                 DesignCard {
                     HStack {
                         Caption(text: d.vitalsTitle)
                         Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.secondary)
+                        Image(systemName: "chevron.right").scaledFont(12, .bold).foregroundStyle(Theme.secondary)
                     }
-                    Text(d.vitals).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.soft).padding(.top, 6)
+                    Text(d.vitals).scaledFont(15, .semibold).foregroundStyle(Theme.soft).padding(.top, 6)
                 }
             }
             .buttonStyle(.plain)
@@ -448,45 +530,316 @@ struct SleepDetailView: View {
     }
 }
 
-/// Fourteen nights on a clock from 18:00 to 18:00, tonight's bedtime window behind them.
-struct WindowsChart: View {
-    let windows: [Details.Window?]
-    let bedtime: Details.Window?
-    let labels: [String]
+/// Stages (design B_Sleep): the hypnogram, the shares of sleep as one bar, and each stage's time.
+struct StagesCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let d: Details.SleepDetail
+
+    var body: some View {
+        DesignCard {
+            HStack {
+                Caption(text: d.stagesTitle)
+                Spacer()
+                Text(d.stagesTag).scaledFont(11, .semibold).foregroundStyle(Theme.secondary)
+            }
+            if let blocks = d.blocks, !blocks.isEmpty, let lanes = d.lanes, lanes.count == 4 {
+                Hypnogram(blocks: blocks, ticks: d.ticks ?? [], lanes: lanes, onset: d.onset, wake: d.wake, tips: d.stageTips ?? [])
+                    .frame(height: 136)
+                    .padding(.top, 10)
+                    .chartAccessibility(d.stagesTitle, d.stagesSummary)
+            } else {
+                StagesBar(stages: d.stages).frame(height: 54).padding(.top, 10)
+            }
+            ShareBar(stages: d.stages)
+                .frame(height: 10)
+                .padding(.top, 14)
+                .chartAccessibility(d.stagesTitle, d.sharesSummary)
+            LazyVGrid(columns: flexibleColumns(4, spacing: 6, typeSize), alignment: .leading, spacing: 10) {
+                ForEach(d.stageRows.indices, id: \.self) { i in
+                    let row = d.stageRows[i]
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 5) {
+                            RoundedRectangle(cornerRadius: 2).fill(Hypnogram.color(row.stage)).frame(width: 8, height: 8)
+                            Text(row.name).scaledFont(11).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                        Text(row.duration).scaledFont(15, .heavy).monospacedDigit().foregroundStyle(Theme.label)
+                            .contentTransition(.numericText())
+                        Text(row.share).scaledFont(11).monospacedDigit().foregroundStyle(Theme.secondary).lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.top, 10)
+            Note(text: d.stagesNote).padding(.top, 10)
+        }
+    }
+}
+
+/// The night in four lanes (awake, REM, core, deep from the top), each stretch a block, thin links between them.
+struct Hypnogram: View {
+    let blocks: [Details.Block]
+    let ticks: [Details.Tick]
+    let lanes: [String]
+    let onset: String?
+    let wake: String?
+    let tips: [String]
+
+    static let left = 64.0, laneHeight = 22.0, gap = 8.0
+
+    static func lane(_ s: RawData.Stage) -> Int {
+        switch s {
+        case .awake: return 0
+        case .rem: return 1
+        case .deep: return 3
+        default: return 2
+        }
+    }
+
+    static func color(_ s: RawData.Stage) -> Color {
+        switch s {
+        case .awake: return Color(hex: 0x5B6070)
+        case .rem: return Color(hex: 0x7FD0DC)
+        case .deep: return Theme.sleep
+        default: return Theme.sleep.opacity(0.62)
+        }
+    }
 
     var body: some View {
         GeometryReader { g in
-            let w = g.size.width, rows = Double(max(windows.count, 1)), h = g.size.height - 18
-            let x = { (hour: Double) in min(max(hour, 0), 24) / 24 * w }
-            let row = h / rows
+            let w = max(g.size.width - Self.left, 1)
+            let mid = { (s: RawData.Stage) in Double(Self.lane(s)) * (Self.laneHeight + Self.gap) + Self.laneHeight / 2 }
+            let bottom = 4 * (Self.laneHeight + Self.gap) + 6
             ZStack(alignment: .topLeading) {
                 ForEach(0..<4, id: \.self) { k in
-                    Path { p in
-                        p.move(to: CGPoint(x: x(Double(k) * 6), y: 0))
-                        p.addLine(to: CGPoint(x: x(Double(k) * 6), y: h))
-                    }
-                    .stroke(Color.white.opacity(0.07), style: StrokeStyle(lineWidth: 1, dash: [2, 4]))
+                    RoundedRectangle(cornerRadius: 6).fill(Theme.card2)
+                        .frame(width: w, height: Self.laneHeight)
+                        .offset(x: Self.left, y: Double(k) * (Self.laneHeight + Self.gap))
+                    Text(lanes[k]).scaledFont(11, .semibold).foregroundStyle(Theme.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(width: Self.left - 6, alignment: .leading)
+                        .offset(y: Double(k) * (Self.laneHeight + Self.gap) + 4)
                 }
-                if let b = bedtime {
-                    RoundedRectangle(cornerRadius: 4).fill(Theme.purple.opacity(0.28))
-                        .frame(width: max(x(b.to) - x(b.from), 2), height: h)
-                        .offset(x: x(b.from))
-                }
-                ForEach(windows.indices, id: \.self) { i in
-                    if let win = windows[i] {
-                        Capsule()
-                            .fill(i == windows.count - 1 ? Theme.sleep : Theme.sleep.opacity(0.55))
-                            .frame(width: max(x(win.to) - x(win.from), 2), height: max(row - 4, 3))
-                            .offset(x: x(win.from), y: Double(i) * row + 2)
+                Path { p in
+                    for i in blocks.indices.dropFirst() {
+                        let a = blocks[i - 1], b = blocks[i]
+                        guard Self.lane(a.stage) != Self.lane(b.stage) else { continue }
+                        let x = Self.left + b.from * w
+                        p.move(to: CGPoint(x: x, y: mid(a.stage)))
+                        p.addLine(to: CGPoint(x: x, y: mid(b.stage)))
                     }
                 }
-                ForEach(labels.indices, id: \.self) { k in
-                    Text(labels[k]).font(.system(size: 10)).monospacedDigit().foregroundStyle(Theme.secondary)
-                        .position(x: min(max(x(Double(k) * 6), 8), w - 8), y: h + 10)
+                .stroke(Color.white.opacity(0.22), lineWidth: 1.5)
+                ForEach(blocks.indices, id: \.self) { i in
+                    let b = blocks[i]
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Self.color(b.stage))
+                        .frame(width: max((b.to - b.from) * w, 1.5), height: Self.laneHeight - 6)
+                        .shadow(color: b.stage == .deep ? Theme.sleep.opacity(0.8) : .clear, radius: 5)
+                        .offset(x: Self.left + b.from * w, y: Double(Self.lane(b.stage)) * (Self.laneHeight + Self.gap) + 3)
+                }
+                if let onset {
+                    Text(onset).scaledFont(10).monospacedDigit().foregroundStyle(Theme.secondary)
+                        .fixedSize().offset(x: Self.left, y: bottom)
+                }
+                ForEach(ticks.indices, id: \.self) { k in
+                    Text(ticks[k].label).scaledFont(10).monospacedDigit().foregroundStyle(Theme.secondary)
+                        .fixedSize()
+                        .position(x: Self.left + ticks[k].at * w, y: bottom + 7)
+                }
+                if let wake {
+                    Text(wake).scaledFont(10).monospacedDigit().foregroundStyle(Theme.secondary)
+                        .fixedSize()
+                        .frame(width: g.size.width, alignment: .trailing)
+                        .offset(y: bottom)
                 }
             }
         }
-        .accessibilityHidden(true)
+        .chartTextLimit()
+        .scrubbing(count: blocks.count, x: { i, w in Self.left + (blocks[i].from + blocks[i].to) / 2 * max(w - Self.left, 1) },
+                   tip: { i in i < tips.count ? tips[i] : nil })
+    }
+}
+
+/// Deep, core and REM as shares of the time asleep, in one bar.
+struct ShareBar: View {
+    let stages: [Today.SleepTile.Stage]
+
+    var body: some View {
+        let order: [RawData.Stage] = [.deep, .core, .rem]
+        let shares = order.map { s in stages.filter { Hypnogram.lane($0.stage) == Hypnogram.lane(s) }.reduce(0) { $0 + $1.share } }
+        let total = max(shares.reduce(0, +), 0.0001)
+        GeometryReader { g in
+            let free = g.size.width - 2 * 2
+            HStack(spacing: 2) {
+                ForEach(order.indices, id: \.self) { k in
+                    if shares[k] > 0 {
+                        RoundedRectangle(cornerRadius: 4).fill(Hypnogram.color(order[k]))
+                            .frame(width: max(free * shares[k] / total, 2))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The last 14 nights as floating bars from onset to wake on a clock that runs down the chart (design B_Sleep),
+/// tonight's bedtime window as a band behind them.
+struct WindowsChart: View {
+    let windows: [Details.Window?]
+    let bedtime: Details.Window?
+    let dates: [String]
+    let tips: [String?]
+    let last: String?
+    var title = ""
+    var summary: String? = nil
+
+    /// Whole hours (on the 18:00 clock) above the earliest onset and below the latest wake.
+    var span: (top: Double, bottom: Double) {
+        let froms = windows.compactMap { $0?.from } + (bedtime.map { [$0.from] } ?? [])
+        let tos = windows.compactMap { $0?.to }
+        let top = ((froms.min() ?? 5) - 0.25).rounded(.down)
+        let bottom = ((tos.max() ?? 13) + 0.25).rounded(.up)
+        return (top, max(bottom, top + 2))
+    }
+
+    static let left = 36.0
+
+    static func x(_ i: Int, count n: Int, width w: CGFloat) -> CGFloat {
+        let slot = (w - left) / Double(max(n, 1))
+        return left + slot * (Double(i) + 0.5)
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height - 22
+            let range = span
+            let top = range.top, bottom = range.bottom
+            let y = { (hour: Double) in (hour - top) / (bottom - top) * h }
+            let n = windows.count
+            let slot = (w - Self.left) / Double(max(n, 1))
+            ZStack(alignment: .topLeading) {
+                // A grid line every two hours, labelled on the left.
+                ForEach(Array(stride(from: top.rounded(.up), through: bottom, by: 2)), id: \.self) { hour in
+                    Path { p in
+                        p.move(to: CGPoint(x: Self.left, y: y(hour)))
+                        p.addLine(to: CGPoint(x: w, y: y(hour)))
+                    }
+                    .stroke(Color.white.opacity(0.06), lineWidth: 1)
+                    Text(Self.clock(hour)).scaledFont(10).monospacedDigit().foregroundStyle(Theme.secondary)
+                        .fixedSize()
+                        .offset(y: y(hour) - 7)
+                }
+                if let b = bedtime {
+                    RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.07))
+                        .frame(width: w - Self.left, height: max(y(b.to) - y(b.from), 2))
+                        .offset(x: Self.left, y: y(b.from))
+                }
+                ForEach(windows.indices, id: \.self) { i in
+                    if let win = windows[i] {
+                        let isLast = i == n - 1
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(isLast ? Theme.sleep : Theme.sleep.opacity(0.55))
+                            .frame(width: max(slot * 0.5, 3), height: max(y(win.to) - y(win.from), 3))
+                            .shadow(color: isLast ? Theme.sleep.opacity(0.9) : .clear, radius: 6)
+                            .offset(x: Self.x(i, count: n, width: w) - max(slot * 0.5, 3) / 2, y: y(win.from))
+                        if isLast, let last {
+                            Text(last).scaledFont(11, .heavy).monospacedDigit().foregroundStyle(Theme.label)
+                                .fixedSize()
+                                .frame(width: w, alignment: .trailing)
+                                .offset(y: max(y(win.from) - 16, 0))
+                        }
+                    }
+                }
+                if dates.count == n, n > 2 {
+                    ForEach([0, n / 2, n - 1], id: \.self) { i in
+                        Text(dates[i]).scaledFont(10).foregroundStyle(Theme.secondary)
+                            .fixedSize()
+                            .position(x: min(max(Self.x(i, count: n, width: w), Self.left + 14), w - 18), y: h + 14)
+                    }
+                }
+            }
+        }
+        .chartTextLimit()
+        .scrubbing(count: windows.count, x: { i, w in Self.x(i, count: windows.count, width: w) },
+                   tip: { i in i < tips.count ? tips[i] : nil })
+        .chartAccessibility(title, summary, points: windows.indices.compactMap { i in
+            guard let win = windows[i], i < tips.count, let t = tips[i] else { return nil }
+            return (t, win.to - win.from)
+        })
+    }
+
+    /// An hour on the 18:00 clock as "23:00".
+    static func clock(_ hour: Double) -> String {
+        let h = Int((hour + 18).truncatingRemainder(dividingBy: 24))
+        return String(format: "%02d:00", h)
+    }
+}
+
+/// A 24-hour dial (design B_Sleep): midnight at the top, each of the 14 nights an arc from onset to wake, the oldest
+/// inside; newer nights brighter, last night glowing; tonight's bedtime window outermost.
+struct RegularityDial: View {
+    let windows: [Details.Window?]
+    let bedtime: Details.Window?
+    let center: String?
+    let centerLabel: String?
+
+    /// Degrees for an hour on the 18:00 clock: midnight at the top, clockwise.
+    static func angle(_ hour: Double) -> Double { -90 + (hour + 18) / 24 * 360 }
+
+    var body: some View {
+        GeometryReader { g in
+            let c = CGPoint(x: g.size.width / 2, y: g.size.height / 2)
+            let outer = min(g.size.width, g.size.height) / 2 - 18
+            let inner = outer * 0.45
+            let n = windows.count
+            let step = n > 1 ? (outer - 9 - inner) / Double(n - 1) : 0
+            ZStack {
+                Path { p in
+                    for h in 0..<24 {
+                        let a = (-90 + Double(h) * 15) * .pi / 180
+                        let r1 = outer + 3, r2 = outer + (h % 6 == 0 ? 9 : 6)
+                        p.move(to: CGPoint(x: c.x + r1 * cos(a), y: c.y + r1 * sin(a)))
+                        p.addLine(to: CGPoint(x: c.x + r2 * cos(a), y: c.y + r2 * sin(a)))
+                    }
+                }
+                .stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                ForEach(["00", "06", "12", "18"].indices, id: \.self) { k in
+                    let a = (-90 + Double(k) * 90) * .pi / 180
+                    Text(["00", "06", "12", "18"][k]).scaledFont(10, .semibold).foregroundStyle(Theme.secondary)
+                        .position(x: c.x + (outer + 16) * cos(a), y: c.y + (outer + 16) * sin(a))
+                }
+                if let b = bedtime {
+                    Self.arc(c, outer - 2, b).stroke(Color.white.opacity(0.5), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                }
+                ForEach(windows.indices, id: \.self) { i in
+                    if let win = windows[i] {
+                        let newest = i == n - 1
+                        Self.arc(c, inner + step * Double(i), win)
+                            .stroke(Theme.sleep.opacity(newest ? 1 : 0.25 + 0.55 * Double(i) / Double(max(n - 1, 1))),
+                                    style: StrokeStyle(lineWidth: newest ? 3.5 : 3, lineCap: .round))
+                            .shadow(color: newest ? Theme.sleep.opacity(0.9) : .clear, radius: 6)
+                    }
+                }
+                VStack(spacing: 2) {
+                    if let center {
+                        Text(center).scaledFont(15, .heavy).monospacedDigit().foregroundStyle(Theme.label)
+                    }
+                    if let centerLabel {
+                        Text(centerLabel).scaledFont(11, .semibold).foregroundStyle(Theme.secondary)
+                    }
+                }
+                .position(c)
+            }
+        }
+        .chartTextLimit()
+    }
+
+    static func arc(_ c: CGPoint, _ r: CGFloat, _ w: Details.Window) -> Path {
+        var p = Path()
+        let start = angle(w.from), end = start + (w.to - w.from) / 24 * 360
+        p.addArc(center: c, radius: r, startAngle: .degrees(start), endAngle: .degrees(end), clockwise: false)
+        return p
     }
 }
 
@@ -498,19 +851,19 @@ struct VitalsDetailView: View {
     var body: some View {
         DetailScreen(title: d.title, subtitle: d.subtitle, date: d.date) {
             DesignCard(glow: Theme.purple, glowStrength: 0.18) {
-                Text(d.sentence).font(.system(size: 19, weight: .bold)).foregroundStyle(Theme.label)
+                Text(d.sentence).scaledFont(19, .bold).foregroundStyle(Theme.label)
                     .fixedSize(horizontal: false, vertical: true)
                 Label(d.flag, systemImage: d.flagged ? "exclamationmark.triangle.fill" : "checkmark.circle")
-                    .font(.system(size: 13, weight: .semibold))
+                    .scaledFont(13, .semibold)
                     .foregroundStyle(d.flagged ? Theme.attentionText : Theme.secondary)
                     .padding(.top, 8)
                 if let note = d.flagNote {
-                    Text(note).font(.system(size: 13)).foregroundStyle(Theme.soft).padding(.top, 6)
+                    Text(note).scaledFont(13).foregroundStyle(Theme.soft).padding(.top, 6)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ForEach(d.drift, id: \.self) { line in
                     Label(line, systemImage: "arrow.up.right")
-                        .font(.system(size: 13, weight: .semibold))
+                        .scaledFont(13, .semibold)
                         .foregroundStyle(Theme.attentionText)
                         .padding(.top, 4)
                 }
@@ -519,15 +872,17 @@ struct VitalsDetailView: View {
                 let row = d.rows[i]
                 DesignCard {
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(row.label).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.label)
+                        Text(row.label).scaledFont(15, .semibold).foregroundStyle(Theme.label)
                         Spacer()
-                        Text(row.value ?? "–").font(.system(size: 20, weight: .bold)).monospacedDigit().foregroundStyle(Theme.label)
+                        Text(row.value ?? "–").scaledFont(20, .bold).monospacedDigit().foregroundStyle(Theme.label)
+                            .contentTransition(.numericText())
                         if !row.unit.isEmpty {
-                            Text(row.unit).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                            Text(row.unit).scaledFont(11, .semibold).foregroundStyle(Theme.secondary)
                         }
                     }
-                    BandSeries(series: row.series).frame(height: 64).padding(.top, 8)
-                    Text(row.note).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.secondary).padding(.top, 6)
+                    .accessibilityElement(children: .combine)
+                    BandSeries(series: row.series, title: row.label + " · " + d.subtitle).frame(height: 64).padding(.top, 8)
+                    Text(row.note).scaledFont(12).monospacedDigit().foregroundStyle(Theme.secondary).padding(.top, 6)
                 }
             }
             Note(text: d.note).padding(.horizontal, 4)
@@ -545,12 +900,13 @@ struct LoadDetailView: View {
             DesignCard(glow: Theme.load, glowStrength: 0.22) {
                 Caption(text: d.label)
                 HStack(alignment: .firstTextBaseline) {
-                    Text(d.value ?? "–").font(.system(size: 48, weight: .heavy)).monospacedDigit().foregroundStyle(Theme.label)
+                    Text(d.value ?? "–").scaledFont(48, .heavy).monospacedDigit().foregroundStyle(Theme.label)
+                        .contentTransition(.numericText())
                     Spacer()
-                    Text(d.word).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.label)
+                    Text(d.word).scaledFont(20, .bold).foregroundStyle(Theme.label)
                 }
                 if let advice = d.advice {
-                    Text(advice).font(.system(size: 14)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                    Text(advice).scaledFont(14).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 }
                 ScaleBar(value: d.scaleValue, band: d.scaleBand, color: Theme.load).padding(.top, 12)
                 FactsRow(facts: d.facts).padding(.top, 12)
@@ -558,9 +914,10 @@ struct LoadDetailView: View {
             DesignCard {
                 Caption(text: d.todayTitle)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(d.todayValue ?? "–").font(.system(size: 28, weight: .heavy)).monospacedDigit().foregroundStyle(Theme.label)
+                    Text(d.todayValue ?? "–").scaledFont(28, .heavy).monospacedDigit().foregroundStyle(Theme.label)
+                        .contentTransition(.numericText())
                     if let range = d.todayRange {
-                        Text(range).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.secondary)
+                        Text(range).scaledFont(13, .semibold).monospacedDigit().foregroundStyle(Theme.secondary)
                     }
                 }
                 .padding(.top, 4)
@@ -575,7 +932,8 @@ struct LoadDetailView: View {
                         Legend(items: [(Theme.load, d.weekLegend[0]), (Theme.load.opacity(0.4), d.weekLegend[1])])
                     }
                 }
-                WeekBars(workouts: d.weekWorkouts, outside: d.weekOutside, labels: d.weekLabels)
+                WeekBars(workouts: d.weekWorkouts, outside: d.weekOutside, labels: d.weekLabels, tips: d.weekTips ?? [],
+                         title: d.weekTitle)
                     .frame(height: 120)
                     .padding(.top, 10)
             }
@@ -583,7 +941,7 @@ struct LoadDetailView: View {
                 HStack {
                     Caption(text: d.workoutsTitle)
                     Spacer()
-                    Text(d.workoutsTag).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    Text(d.workoutsTag).scaledFont(11, .semibold).foregroundStyle(Theme.secondary)
                 }
                 if d.workouts.isEmpty {
                     Note(text: d.noWorkouts).padding(.top, 8)
@@ -593,17 +951,18 @@ struct LoadDetailView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(w.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.label)
-                                Text(w.meta).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.secondary)
+                                Text(w.title).scaledFont(15, .semibold).foregroundStyle(Theme.label)
+                                Text(w.meta).scaledFont(12).monospacedDigit().foregroundStyle(Theme.secondary)
                             }
                             Spacer()
                             if let load = w.load {
-                                Text(load).font(.system(size: 18, weight: .bold)).monospacedDigit().foregroundStyle(Theme.label)
+                                Text(load).scaledFont(18, .bold).monospacedDigit().foregroundStyle(Theme.label)
                             }
                         }
                         if let zones = w.zones { ZonesBar(minutes: zones).frame(height: 6) }
                     }
                     .padding(.top, 12)
+                    .accessibilityElement(children: .combine)
                 }
             }
             DesignCard {
@@ -612,7 +971,7 @@ struct LoadDetailView: View {
                     Spacer()
                     Legend(items: [(Theme.purple.opacity(0.35), d.weeksLegend)])
                 }
-                BandSeries(series: d.weeks).frame(height: 100).padding(.top, 10)
+                BandSeries(series: d.weeks, title: d.weeksTitle).frame(height: 100).padding(.top, 10)
                 Note(text: d.weeksNote).padding(.top, 8)
             }
             HowCard(title: d.howTitle, text: d.how)
@@ -625,6 +984,10 @@ struct WeekBars: View {
     let workouts: [Double]
     let outside: [Double]
     let labels: [String]
+    var tips: [String] = []
+    var title = ""
+
+    static func x(_ i: Int, count n: Int, width w: CGFloat) -> CGFloat { w / Double(max(n, 1)) * (Double(i) + 0.5) }
 
     var body: some View {
         GeometryReader { g in
@@ -640,18 +1003,25 @@ struct WeekBars: View {
                     .frame(width: slot * 0.56, height: h, alignment: .bottom)
                     .position(x: slot * (Double(i) + 0.5), y: h / 2)
                     if i < labels.count {
-                        Text(labels[i]).font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.secondary)
+                        Text(labels[i]).scaledFont(10, .semibold).foregroundStyle(Theme.secondary)
                             .position(x: slot * (Double(i) + 0.5), y: h + 10)
                     }
                 }
             }
         }
-        .accessibilityHidden(true)
+        .chartTextLimit()
+        .scrubbing(count: workouts.count, x: { i, w in Self.x(i, count: workouts.count, width: w) },
+                   tip: { i in i < tips.count ? tips[i] : nil })
+        .chartAccessibility(title, nil, points: workouts.indices.compactMap { i in
+            guard i < tips.count else { return nil }
+            return (tips[i], workouts[i] + (i < outside.count ? outside[i] : 0))
+        })
     }
 }
 
 /// Minutes in the watch's five heart-rate zones.
 struct ZonesBar: View {
+    @EnvironmentObject var model: AppModel
     let minutes: [Double]
     static let colors = [Color(hex: 0x3A4255), Color(hex: 0x2F5FC4), Theme.load, Theme.purple, Theme.healthspan]
 
@@ -667,7 +1037,10 @@ struct ZonesBar: View {
                 }
             }
         }
-        .accessibilityHidden(true)
+        .chartAccessibility(model.tr ? "Nabız bölgeleri" : "Heart-rate zones",
+                            minutes.indices.filter { minutes[$0] > 0 }.map { i in
+                                (model.tr ? "bölge \(i + 1): " : "zone \(i + 1): ") + Format.number(minutes[i], model.lang) + (model.tr ? " dk" : " min")
+                            }.joined(separator: ", "))
     }
 }
 
@@ -679,11 +1052,11 @@ struct DaytimeDetailView: View {
     var body: some View {
         DetailScreen(title: d.title, subtitle: d.subtitle, date: nil) {
             DesignCard {
-                Text(d.sentence).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.label)
+                Text(d.sentence).scaledFont(17, .semibold).foregroundStyle(Theme.label)
                     .fixedSize(horizontal: false, vertical: true)
                 FactsRow(facts: d.facts).padding(.top, 10)
                 if let chart = d.chart {
-                    DayChartView(chart: chart).frame(height: 170).padding(.top, 12)
+                    DayChartView(chart: chart, title: d.title, readable: true).frame(height: 170).padding(.top, 12)
                 }
                 Note(text: d.chartNote).padding(.top, 8)
             }
@@ -696,26 +1069,28 @@ struct DaytimeDetailView: View {
                     let e = d.episodes[i]
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(e.time).font(.system(size: 15, weight: .bold)).monospacedDigit().foregroundStyle(Theme.label)
+                            Text(e.time).scaledFont(15, .bold).monospacedDigit().foregroundStyle(Theme.label)
                             Spacer()
-                            Text(e.mean).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.attentionText)
+                            Text(e.mean).scaledFont(13, .semibold).monospacedDigit().foregroundStyle(Theme.attentionText)
                         }
-                        Text(e.note).font(.system(size: 13)).foregroundStyle(Theme.secondary)
+                        Text(e.note).scaledFont(13).foregroundStyle(Theme.secondary)
                     }
                     .padding(.top, 10)
+                    .accessibilityElement(children: .combine)
                 }
                 if let note = d.workoutNote { Note(text: note).padding(.top, 10) }
             }
             DesignCard {
                 Caption(text: d.monthTitle)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(d.monthValue ?? "–").font(.system(size: 28, weight: .heavy)).monospacedDigit().foregroundStyle(Theme.label)
+                    Text(d.monthValue ?? "–").scaledFont(28, .heavy).monospacedDigit().foregroundStyle(Theme.label)
+                        .contentTransition(.numericText())
                     if let detail = d.monthDetail {
-                        Text(detail).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.secondary)
+                        Text(detail).scaledFont(13, .semibold).monospacedDigit().foregroundStyle(Theme.secondary)
                     }
                 }
                 .padding(.top, 4)
-                BandSeries(series: d.month).frame(height: 90).padding(.top, 8)
+                BandSeries(series: d.month, title: d.monthTitle).frame(height: 90).padding(.top, 8)
                 Note(text: d.monthNote).padding(.top, 8)
             }
             Note(text: d.footer).padding(.horizontal, 4)

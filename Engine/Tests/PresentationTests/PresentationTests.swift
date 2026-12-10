@@ -150,17 +150,24 @@ final class TodayTests: XCTestCase {
 
     func testCalibratingAndMissing() {
         let c = Today(Self.mockup(recovery: .calibrating, rangeNights: 6), firstDay: Self.firstDay, .tr)
+        // Design B_States: from the 5th night a provisional position on a dashed band, the word on night 14.
         XCTAssertEqual(c.recovery.word, "Kalibre oluyor")
-        XCTAssertEqual(c.recovery.evidence, "14 gecenin 6’sı")
-        XCTAssertNil(c.recovery.position)
+        XCTAssertEqual(c.recovery.evidence, "Konum geçici, kelime yok")
+        XCTAssertEqual(c.recovery.position, 0.3)
+        XCTAssertEqual(c.recovery.progress, 6)
+        XCTAssertEqual(c.recovery.progressText, "14 gecenin 6’sı")
         XCTAssertEqual(c.sentence, "Kişisel aralıkların oluşuyor: 14 gecenin 6’sı.")
         let e = Today(Self.mockup(recovery: .calibrating, rangeNights: 6), firstDay: Self.firstDay, .en)
-        XCTAssertEqual(e.recovery.evidence, "6 of 14 nights")
+        XCTAssertEqual(e.recovery.evidence, "Position provisional, no word yet")
+        XCTAssertEqual(e.recovery.progressText, "6 of 14 nights")
         let n = Today(Self.mockup(recovery: .noData), firstDay: Self.firstDay, .tr)
         XCTAssertEqual(n.recovery.word, "Veri yok")
         XCTAssertEqual(n.sentence, "Dün geceden veri yok.")
         XCTAssertEqual(n.recovery.note, "Bu sabahın kartı boş kalır; geçmiş günler ve aralıklar etkilenmez.")
-        XCTAssertEqual(c.recovery.note, "Aralık 14. gecede oturur ve kelime gelir; o zamana kadar konum gösterilmez.")
+        XCTAssertEqual(n.recovery.parts?.count, 4)
+        XCTAssertEqual(n.recovery.parts?.first?.text.hasPrefix("Gün içi"), true)
+        XCTAssertEqual(c.recovery.note, "Kesik bant geçici aralık. En az 5 geceyle çizilir, 14. gecede oturur ve kelime gelir.")
+        XCTAssertNil(c.recovery.parts)
         XCTAssertNil(Today(Self.mockup(), firstDay: Self.firstDay, .tr).recovery.note)
     }
 
@@ -630,6 +637,58 @@ final class DetailsTests: XCTestCase {
         XCTAssertTrue(d.daytime.footer.hasPrefix("Bu ekran stres ölçmez."))
         XCTAssertEqual(Details.zoneMinutes("-137:60.0|137-150:12.5|150-163:3.0|163-176:0.0|176-:0.0"), [60, 12.5, 3, 0, 0])
         XCTAssertNil(Details.zoneMinutes("-137:0.0"))
+    }
+
+    /// What the charts read as under the finger and to VoiceOver.
+    func testTipsAndSummaries() throws {
+        let d = try Self.details(.tr)
+        for row in d.recovery.inputs {
+            XCTAssertEqual(row.series.tips?.count, 14)
+            XCTAssertNotNil(row.series.summary)
+        }
+        let hr = try XCTUnwrap(d.recovery.inputs.first { $0.name == "Uyku nabzı" })
+        let last = try XCTUnwrap(hr.series.tips?.last ?? nil)
+        XCTAssertTrue(last.hasSuffix(" atım/dk"), last)
+        XCTAssertTrue(try XCTUnwrap(hr.series.summary).hasPrefix("En düşük "))
+        XCTAssertEqual(d.recovery.month.tips?.count, d.recovery.month.points.count)
+        XCTAssertTrue(d.recovery.monthSummary?.hasPrefix("Ölçülen ") ?? false)
+        XCTAssertEqual(d.recovery.sleepTips?.count, 7)
+        let night = try XCTUnwrap(d.recovery.night)
+        XCTAssertEqual(night.tips?.count, night.points.count)
+        XCTAssertEqual(d.sleep.windowTips?.count, 14)
+        XCTAssertEqual(d.sleep.stageTips?.count, d.sleep.stages.count)
+        XCTAssertEqual(d.sleep.lanes, ["Uyanık", "REM", "Çekirdek", "Derin"])
+        XCTAssertEqual(d.sleep.dialFacts?.map(\.label), ["dalış", "uyanış", "bu gece yatış"])
+        XCTAssertTrue(d.sleep.dialLegend?.hasPrefix("içten dışa: ") ?? false)
+        XCTAssertNotNil(d.sleep.onset)
+        let blocks = try XCTUnwrap(d.sleep.blocks)
+        XCTAssertEqual(blocks.count, d.sleep.stageTips?.count)
+        XCTAssertTrue(blocks.allSatisfy { 0 <= $0.from && $0.from <= $0.to && $0.to <= 1 })
+        XCTAssertTrue(zip(blocks, blocks.dropFirst()).allSatisfy { $0.to <= $1.from + 1e-9 })
+        XCTAssertFalse(d.sleep.ticks?.isEmpty ?? true)
+        XCTAssertTrue(d.sleep.ticks?.allSatisfy { $0.label.hasSuffix(":00") } ?? false)
+        XCTAssertTrue(d.sleep.stagesSummary?.hasPrefix("Uyku evreleri gece boyunca") ?? false)
+        XCTAssertTrue(d.sleep.dialCenter?.hasPrefix("SRI ") ?? false)
+        XCTAssertNotNil(d.sleep.dialSummary)
+        XCTAssertTrue(d.vitals.rows.allSatisfy { $0.series.tips?.count == 30 })
+        XCTAssertEqual(d.load.weekTips?.count, 7)
+        XCTAssertEqual(d.load.weeks.tips?.count, 8)
+        XCTAssertEqual(d.daytime.month.tips?.count, 30)
+        // An old board without the new fields still reads.
+        let old = #"{"points":[0.5,null],"bandLow":0.2,"bandHigh":0.8,"outside":[false,false]}"#
+        let s = try JSONDecoder().decode(Details.Series.self, from: Data(old.utf8))
+        XCTAssertNil(s.tips)
+    }
+
+    func testTrendTips() throws {
+        let m = try XCTUnwrap(TrendsPage.metrics(TodayCardsTests.pipeline, day: 199, .tr).first { $0.kind == .sleepHR })
+        let p = try XCTUnwrap(m.days.last)
+        let tip = m.tip(p, date: "7 Ara", .tr)
+        XCTAssertTrue(tip.hasPrefix("7 Ara · "), tip)
+        XCTAssertTrue(tip.contains("7 gün ort."), tip)
+        XCTAssertTrue(m.spoken(days: 30, .tr).hasPrefix("En düşük "))
+        let r = try XCTUnwrap(TrendsPage.metrics(TodayCardsTests.pipeline, day: 199, .en).first { $0.kind == .recovery })
+        XCTAssertTrue(r.spoken(days: 30, .en).hasSuffix("measured mornings in the usual range."))
     }
 
     func testSettingsCoverage() {

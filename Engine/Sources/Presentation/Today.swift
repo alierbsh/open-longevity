@@ -29,6 +29,16 @@ public struct Today: Sendable, Codable {
         public let chips: [Chip]
         /// Under the chips in the uncommon states (design B_States): no data, calibrating, an input missing.
         public var note: String? = nil
+        /// Calibrating: nights in the range so far, of the 14 it needs (the progress dots), and the same in words.
+        public var progress: Int? = nil
+        public var progressText: String? = nil
+        /// No data: which other parts still work ("Gün içi çalışıyor", "Uyku boş").
+        public var parts: [Part]? = nil
+
+        public struct Part: Sendable, Codable, Equatable {
+            public let text: String
+            public let works: Bool
+        }
     }
 
     public struct SleepCard: Sendable, Codable {
@@ -73,20 +83,34 @@ public struct Today: Sendable, Codable {
 
     /// `firstDay` numbers the snapshot's day; `updatedAt` is the wall-clock time of the last update. `workouts`
     /// and last night's `stages` come from outside the snapshot (the ledger keeps workouts, never samples).
+    /// `daysAgo`: an earlier day opened from the day pill (titled "Dün" or by its date).
     public init(_ s: Snapshot, firstDay: Int, updatedAt: Int? = nil, workouts: [RawData.WorkoutRecord] = [],
-                stages: [Nights.Span]? = nil, _ lang: Language) {
+                stages: [Nights.Span]? = nil, daysAgo: Int = 0, _ lang: Language) {
         let tr = lang == .tr
         let todayStart = firstDay + s.day * 86_400
         date = Format.longDate(todayStart, lang)
         updated = updatedAt.map { (tr ? "güncellendi " : "updated ") + Format.clock($0) }
-        title = tr ? "Bugün" : "Today"
+        switch daysAgo {
+        case 0: title = tr ? "Bugün" : "Today"
+        case 1: title = tr ? "Dün" : "Yesterday"
+        default: title = Format.dayMonth(todayStart, lang)
+        }
         dateLine = updatedAt.map { Format.dateTime($0, lang) } ?? date
-        hero = Self.hero(s, lang)
+        hero = Self.hero(s, past: daysAgo > 0, lang)
         sleepTile = Self.sleepTile(s.sleep, stages: stages, lang)
         loadTile = Self.loadTile(s.load, todayStart: todayStart, lang)
         day = Self.dayCard(s.daytime, workouts: workouts, todayStart: todayStart, now: updatedAt, lang)
         night = Self.nightCard(s.monitor, lang)
-        recovery = Self.recovery(s.recovery, lang)
+        var recovery = Self.recovery(s.recovery, lang)
+        if recovery.state == .noData {
+            // What still works without last night (design B_States).
+            func part(_ tr: String, _ en: String, _ works: Bool) -> RecoveryCard.Part {
+                RecoveryCard.Part(text: lang == .tr ? tr + (works ? " çalışıyor" : " boş") : en + (works ? " working" : " empty"), works: works)
+            }
+            recovery.parts = [part("Gün içi", "Daytime", s.daytime.state != .noData), part("Yük", "Load", s.load.state != .noData),
+                              part("Uyku", "Sleep", s.sleep.state != .noData), part("Gece vitalleri", "Night vitals", s.monitor.vitals > 0)]
+        }
+        self.recovery = recovery
         sleep = Self.sleep(s.sleep, lang)
         load = Self.load(s.load, lang)
         vitals = Self.vitals(s.monitor, lang)
@@ -114,12 +138,17 @@ public struct Today: Sendable, Codable {
                                 note: tr ? "Bu sabahın kartı boş kalır; geçmiş günler ve aralıklar etkilenmez."
                                          : "This morning's card stays empty; past days and ranges are not affected.")
         case .calibrating:
+            // From the 5th night the position is drawn as provisional on a dashed band; the word waits for night 14.
             let n = min(r.rangeNights, Baseline.minReady)
-            return RecoveryCard(state: r.state, word: Words.calibrating(lang), position: nil, zone: nil,
-                                evidence: tr ? "\(Baseline.minReady) gecenin \(Format.trPossessive(n))" : "\(n) of \(Baseline.minReady) nights",
+            let position = r.value.map { min(max($0, -3), 3) }
+            return RecoveryCard(state: r.state, word: Words.calibrating(lang), position: position, zone: nil,
+                                evidence: position != nil ? (tr ? "Konum geçici, kelime yok" : "Position provisional, no word yet")
+                                                          : (tr ? "Konum \(Baseline.minShow). gecede gelir" : "The position comes on night \(Baseline.minShow)"),
                                 chips: chips,
-                                note: tr ? "Aralık \(Baseline.minReady). gecede oturur ve kelime gelir; o zamana kadar konum gösterilmez."
-                                         : "The range settles on night \(Baseline.minReady) and the word comes; until then no position is shown.")
+                                note: tr ? "Kesik bant geçici aralık. En az \(Baseline.minShow) geceyle çizilir, \(Baseline.minReady). gecede oturur ve kelime gelir."
+                                         : "The dashed band is a provisional range. It's drawn from \(Baseline.minShow) nights, settles on night \(Baseline.minReady) and the word comes.",
+                                progress: n,
+                                progressText: tr ? "\(Baseline.minReady) gecenin \(Format.trPossessive(n))" : "\(n) of \(Baseline.minReady) nights")
         case .partial, .full:
             let position = r.value.map { min(max($0, -3), 3) }
             let range = min(r.rangeNights, Recovery.baselineWindow)

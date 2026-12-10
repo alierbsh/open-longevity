@@ -42,3 +42,59 @@ public struct Board: Sendable, Codable {
                   day: day, updatedAt: updatedAt, stages: stages, night: night, shifts: shifts, lang)
     }
 }
+
+/// What pages of earlier days are built from: the pipeline of the last update and its workouts.
+public struct History: Sendable {
+    public let pipeline: Pipeline
+    public let workouts: [RawData.WorkoutRecord]
+    public let firstDay: Int
+    /// The board's day: the newest day there is.
+    public let today: Int
+
+    public init(_ pipeline: Pipeline, workouts: [RawData.WorkoutRecord], firstDay: Int, today: Int) {
+        self.pipeline = pipeline
+        self.workouts = workouts
+        self.firstDay = firstDay
+        self.today = today
+    }
+
+    public init(_ ledger: Ledger, profile: Profile, today: Int) {
+        self.init(Pipeline(ledger, age: profile.age, female: profile.female), workouts: ledger.workouts, firstDay: ledger.firstDay,
+                  today: today)
+    }
+
+    /// The oldest day a page can show: the first with a night or a day record.
+    public var earliest: Int {
+        let nights = pipeline.nights.main.firstIndex { $0 != nil } ?? today
+        return max(0, min(nights, today))
+    }
+
+    /// An earlier day's Today and the pages behind its cards. `stages` and `night` come from samples read for that night.
+    public func page(_ day: Int, stages: [Nights.Span]? = nil, night: Nights.Curve? = nil, _ lang: Language) -> DayPage {
+        DayPage(pipeline, workouts: workouts, firstDay: firstDay, day: day, daysAgo: today - day, stages: stages, night: night, lang)
+    }
+
+    /// The main sleep of a day's night, to read its stages and heart rate.
+    public func night(of day: Int) -> Nights.Episode? {
+        day >= 0 && day < pipeline.nights.main.count ? pipeline.nights.main[day] : nil
+    }
+}
+
+/// An earlier day, opened from the day pill: its Today and the pages behind the cards.
+public struct DayPage: Sendable {
+    public let day: Int
+    public let today: Today
+    public let details: Details
+
+    public init(_ p: Pipeline, workouts: [RawData.WorkoutRecord], firstDay: Int, day: Int, daysAgo: Int,
+                stages: [Nights.Span]? = nil, night: Nights.Curve? = nil, _ lang: Language) {
+        let s = p.snapshot(on: day, direction: false)
+        let start = firstDay + day * 86_400
+        self.day = day
+        today = Today(s, firstDay: firstDay, updatedAt: nil,
+                      workouts: workouts.filter { $0.end > start && $0.start < start + 86_400 }, stages: stages, daysAgo: daysAgo, lang)
+        let trends = TrendsPage([], pipeline: p, day: day, monitor: s.monitor, todayStart: start, lang)
+        details = Details(p, snapshot: s, today: today, trends: trends, firstDay: firstDay, day: day, workouts: workouts,
+                          stages: stages, night: night, updatedAt: nil, daysAgo: daysAgo, lang)
+    }
+}

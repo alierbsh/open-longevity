@@ -108,13 +108,13 @@ extension Today {
 
     // MARK: - Building them
 
-    static func hero(_ s: Snapshot, _ lang: Language) -> Hero {
+    static func hero(_ s: Snapshot, past: Bool = false, _ lang: Language) -> Hero {
         let tr = lang == .tr
         var morning: String?
         if let w = s.sleep.wake {
             let clock = Format.clock(w)
             let early = ((w % 86_400) + 86_400) % 86_400 < 12 * 3600
-            morning = early ? (tr ? "bu sabah \(clock)" : "this morning \(clock)") : (tr ? "uyanış \(clock)" : "woke \(clock)")
+            morning = early && !past ? (tr ? "bu sabah \(clock)" : "this morning \(clock)") : (tr ? "uyanış \(clock)" : "woke \(clock)")
         }
         return Hero(morning: morning, below: tr ? "altı" : "below", above: tr ? "üstü" : "above")
     }

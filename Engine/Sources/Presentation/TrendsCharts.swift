@@ -197,6 +197,39 @@ extension TrendsPage.Metric {
         return (value, shown + " · " + (lang == .tr ? "\(n) gün" : "\(n) days"))
     }
 
+    /// One day under the finger: "3 Ara · 52 atım/dk · 7 gün ort. 53".
+    public func tip(_ p: TrendsPage.Point, date: String, _ lang: Language) -> String {
+        let tr = lang == .tr
+        var parts = [date]
+        if let v = p.value {
+            parts.append(kind == .recovery ? Words.level(Recovery.level(v), lang) : format(v, lang) + (unit.isEmpty ? "" : " " + unit))
+        }
+        if let m = p.mean, kind != .recovery { parts.append((tr ? "7 gün ort. " : "7-day avg ") + format(m, lang)) }
+        if p.value == nil && p.mean == nil { parts.append(tr ? "veri yok" : "no data") }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The period in a sentence, for VoiceOver.
+    public func spoken(days n: Int, _ lang: Language) -> String {
+        let tr = lang == .tr
+        let tail = Array(days.suffix(n))
+        let values = tail.compactMap(\.value)
+        guard !values.isEmpty else { return tr ? "Veri yok." : "No data." }
+        if kind == .recovery {
+            let usual = values.filter { abs($0) <= 1 }.count
+            return tr ? "Ölçülen \(values.count) sabahın \(Format.trPossessive(usual)) alışılmış aralıkta."
+                      : "\(usual) of \(values.count) measured mornings in the usual range."
+        }
+        let u = unit.isEmpty ? "" : " " + unit
+        let lo = values.min()!, hi = values.max()!
+        var out = tr ? "En düşük \(format(lo, lang))\(u), en yüksek \(format(hi, lang))\(u)."
+                     : "Lowest \(format(lo, lang))\(u), highest \(format(hi, lang))\(u)."
+        let s = summary(days: n, lang)
+        if let v = s.value { out += tr ? " Son 7 günün ortalaması \(v)\(u)." : " Last 7-day average \(v)\(u)." }
+        if let c = s.change { out += " " + c + "." }
+        return out
+    }
+
     func format(_ x: Double, _ lang: Language) -> String {
         switch kind {
         case .sleepDuration: return Format.hoursMinutes(x)

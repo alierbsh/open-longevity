@@ -70,7 +70,7 @@ struct OnboardingView: View {
                     }
                 }
                 Button(text.skip) { model.finishOnboarding() }
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(15, .semibold)
                     .foregroundStyle(Theme.secondary)
                 if case .failed(let message) = model.status {
                     Text(message).font(.footnote).foregroundStyle(Theme.attentionText).multilineTextAlignment(.center)
@@ -113,7 +113,7 @@ struct PrimaryButton: View {
                 Text(title).opacity(busy ? 0 : 1)
                 if busy { ProgressView().tint(.white) }
             }
-            .font(.system(size: 17, weight: .bold))
+            .scaledFont(17, .bold)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
@@ -149,14 +149,14 @@ struct PageTitle: View {
         VStack(alignment: .leading, spacing: 0) {
             Caption(text: caption)
             Text(title)
-                .font(.system(size: 30, weight: .heavy))
+                .scaledFont(30, .heavy)
                 .tracking(-0.5)
                 .foregroundStyle(Theme.label)
                 .padding(.top, 8)
                 .fixedSize(horizontal: false, vertical: true)
             if let lead {
                 Text(lead)
-                    .font(.system(size: 16))
+                    .scaledFont(16)
                     .foregroundStyle(Theme.soft)
                     .padding(.top, 10)
                     .fixedSize(horizontal: false, vertical: true)
@@ -215,12 +215,12 @@ struct WelcomePage: View {
         VStack(alignment: .leading, spacing: 0) {
             BandPicture().frame(height: 250).padding(.top, 40).padding(.horizontal, -4)
             Text("Open Longevity")
-                .font(.system(size: 40, weight: .heavy))
+                .scaledFont(40, .heavy)
                 .tracking(-1)
                 .foregroundStyle(Theme.label)
                 .padding(.top, 40)
             Text(text.welcomeLead)
-                .font(.system(size: 18))
+                .scaledFont(18)
                 .foregroundStyle(Theme.soft)
                 .padding(.top, 10)
                 .fixedSize(horizontal: false, vertical: true)
@@ -248,7 +248,7 @@ struct Pill: View {
             }
             Text(text)
         }
-        .font(.system(size: 13, weight: .bold))
+        .scaledFont(13, .bold)
         .foregroundStyle(hollow ? Theme.secondary : Theme.label)
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
@@ -294,7 +294,9 @@ struct BandPicture: View {
                 bright.stroke(dot, with: .color(Theme.backgroundBottom), lineWidth: 3)
             }
         }
-        .accessibilityHidden(true)
+        .chartAccessibility(AppModel.shared.tr ? "Örnek grafik" : "Sample chart",
+                            AppModel.shared.tr ? "Bir değer günler boyunca kendi aralığının bandı içinde ilerliyor."
+                                               : "A value moving through the days inside its own range's band.")
     }
 }
 
@@ -312,19 +314,19 @@ struct HowPage: View {
                     Spacer()
                     HStack(spacing: 6) {
                         RoundedRectangle(cornerRadius: 2).fill(Theme.purple.opacity(0.32)).frame(width: 12, height: 8)
-                        Text(text.chartLegend).font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                        Text(text.chartLegend).scaledFont(11).foregroundStyle(Theme.secondary)
                     }
                 }
                 NightsPicture(text: text).frame(height: 200).padding(.top, 10)
             }
             .padding(.top, 24)
             Text(text.howLead)
-                .font(.system(size: 16))
+                .scaledFont(16)
                 .foregroundStyle(Theme.soft)
                 .padding(.top, 24)
                 .fixedSize(horizontal: false, vertical: true)
             Text(Self.lead(text.wordsLead))
-            .font(.system(size: 16))
+            .scaledFont(16)
             .foregroundStyle(Theme.soft)
             .padding(.top, 10)
             .fixedSize(horizontal: false, vertical: true)
@@ -358,10 +360,10 @@ struct NightsPicture: View {
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 6).fill(Theme.purple.opacity(0.16))
                     .frame(width: w, height: y(-1) - y(1)).offset(y: y(1))
-                Text(text.usual).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.purpleText)
+                Text(text.usual).scaledFont(11, .bold).foregroundStyle(Theme.purpleText)
                     .offset(x: 4, y: y(1) + 4)
-                Text(text.above).font(.system(size: 10)).foregroundStyle(Theme.secondary).offset(x: 4, y: 4)
-                Text(text.below).font(.system(size: 10)).foregroundStyle(Theme.secondary).offset(x: 4, y: h - 16)
+                Text(text.above).scaledFont(10).foregroundStyle(Theme.secondary).offset(x: 4, y: 4)
+                Text(text.below).scaledFont(10).foregroundStyle(Theme.secondary).offset(x: 4, y: h - 16)
                 Path { p in
                     p.addLines(Self.values.indices.map { CGPoint(x: x($0), y: y(Self.values[$0])) })
                 }
@@ -376,29 +378,32 @@ struct NightsPicture: View {
                     .frame(width: 14, height: 14)
                     .shadow(color: .white.opacity(0.9), radius: 8)
                     .position(x: x(last), y: y(Self.values[last]))
-                Text(text.thisMorning).font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.label)
+                Text(text.thisMorning).scaledFont(11, .heavy).foregroundStyle(Theme.label)
                     .fixedSize()
                     .position(x: x(last) - 30, y: y(Self.values[last]) - 18)
             }
         }
-        .accessibilityHidden(true)
+        .chartAccessibility(AppModel.shared.tr ? "Örnek: son geceler" : "Example: the last nights",
+                            AppModel.shared.tr ? "Gecelerin değerleri ve bu sabahın değeri, son 28 gecenin aralığıyla birlikte."
+                                               : "Each night's value and this morning's, with the range of the last 28 nights.")
     }
 }
 
 // MARK: - 3 · the four parts
 
 struct PartsPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let text: Onboarding
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             PageTitle(caption: text.partsCaption, title: text.partsTitle, lead: text.partsLead)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: flexibleColumns(2, spacing: 12, typeSize), spacing: 12) {
                 part(.recovery, center: UnitPoint(x: 0.5, y: 0.6)) {
                     OnboardingArc().frame(height: 66).padding(.top, 10)
                 }
                 part(.sleep) {
-                    Text("7:05").font(.system(size: 28, weight: .heavy)).monospacedDigit().foregroundStyle(Theme.label).padding(.top, 10)
+                    Text("7:05").scaledFont(28, .heavy).monospacedDigit().foregroundStyle(Theme.label).padding(.top, 10)
                     StagesPicture().frame(height: 30).padding(.top, 8)
                 }
                 part(.load) {
@@ -406,8 +411,8 @@ struct PartsPage: View {
                 }
                 part(.healthspan) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(text.sampleHealthAge).font(.system(size: 28, weight: .heavy)).monospacedDigit()
-                        Text(text.sampleHealthAgeLabel).font(.system(size: 12, weight: .heavy))
+                        Text(text.sampleHealthAge).scaledFont(28, .heavy).monospacedDigit()
+                        Text(text.sampleHealthAgeLabel).scaledFont(12, .heavy)
                     }
                     .foregroundStyle(Theme.label)
                     .padding(.top, 10)
@@ -425,7 +430,7 @@ struct PartsPage: View {
             content()
             Spacer(minLength: 0)
             Text(text.partTexts[p] ?? "")
-                .font(.system(size: 13))
+                .scaledFont(13)
                 .foregroundStyle(Theme.soft)
                 .padding(.top, 10)
                 .fixedSize(horizontal: false, vertical: true)
@@ -538,19 +543,19 @@ struct PermissionPage: View {
         VStack(alignment: .leading, spacing: 0) {
             PageTitle(caption: text.permissionCaption, title: text.permissionTitle)
             Label(text.promise, systemImage: "lock")
-                .font(.system(size: 14, weight: .bold))
+                .scaledFont(14, .bold)
                 .foregroundStyle(Theme.purpleText)
                 .padding(.top, 12)
             VStack(spacing: 0) {
                 ForEach(text.uses.indices, id: \.self) { i in
                     let use = text.uses[i]
                     HStack(spacing: 10) {
-                        Text(use.data).font(.system(size: 14)).foregroundStyle(Theme.label)
+                        Text(use.data).scaledFont(14).foregroundStyle(Theme.label)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 8)
                         HStack(spacing: 6) {
                             Circle().fill(use.part.color).frame(width: 8, height: 8)
-                            Text(use.partName).font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.label)
+                            Text(use.partName).scaledFont(13, .heavy).foregroundStyle(Theme.label)
                         }
                         .fixedSize()
                     }
@@ -564,7 +569,7 @@ struct PermissionPage: View {
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.line, lineWidth: 1))
             .padding(.top, 28)
             Text(text.permissionNote)
-                .font(.system(size: 13))
+                .scaledFont(13)
                 .foregroundStyle(Theme.secondary)
                 .padding(.top, 20)
                 .fixedSize(horizontal: false, vertical: true)
@@ -592,9 +597,9 @@ struct PreparationPage: View {
                     let row = done?.rows[i]
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(names[i]).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.label)
+                            Text(names[i]).scaledFont(14, .bold).foregroundStyle(Theme.label)
                             Spacer()
-                            Text(row?.count ?? "").font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.secondary)
+                            Text(row?.count ?? "").scaledFont(12).monospacedDigit().foregroundStyle(Theme.secondary)
                         }
                         ProgressBar(share: row?.share ?? (model.progress ?? 0), lit: row.map { !$0.complete } ?? true)
                     }

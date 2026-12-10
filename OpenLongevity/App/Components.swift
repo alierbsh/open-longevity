@@ -40,10 +40,59 @@ struct Caption: View {
     var body: some View {
         // Uppercase by the app's language: Turkish "i" becomes "İ".
         Text(text.uppercased(with: Locale(identifier: AppModel.shared.lang.rawValue)))
-            .font(.system(size: 11, weight: .bold))
+            .scaledFont(11, .bold)
             .kerning(0.7)
             .foregroundStyle(Theme.secondary)
     }
+}
+
+/// A design size in points that grows with Dynamic Type like the nearest text style does.
+struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+    private let design: Font.Design
+
+    init(_ size: CGFloat, weight: Font.Weight, design: Font.Design) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: Self.style(size))
+        self.weight = weight
+        self.design = design
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight, design: design))
+    }
+
+    /// The text style whose default size is closest to the design size.
+    static func style(_ size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case 34...: return .largeTitle
+        case 28..<34: return .title
+        case 22..<28: return .title2
+        case 19..<22: return .title3
+        case 17..<19: return .body
+        case 16..<17: return .callout
+        case 14..<16: return .subheadline
+        case 13..<14: return .footnote
+        case 12..<13: return .caption
+        default: return .caption2
+        }
+    }
+}
+
+extension View {
+    func scaledFont(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
+        modifier(ScaledFont(size, weight: weight, design: design))
+    }
+
+    /// Chart labels grow with the text, but only so far: the drawing keeps its size.
+    func chartTextLimit() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
+/// Grid columns that drop to fewer as the text grows.
+func flexibleColumns(_ count: Int, spacing: CGFloat, _ size: DynamicTypeSize) -> [GridItem] {
+    Array(repeating: GridItem(.flexible(), spacing: spacing), count: size.isAccessibilitySize ? max(1, count / 2) : count)
 }
 
 struct BigNumber: View {
@@ -53,7 +102,7 @@ struct BigNumber: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: size, weight: .heavy, design: .default))
+            .scaledFont(size, .heavy)
             .monospacedDigit()
             .foregroundStyle(color)
     }
@@ -108,19 +157,32 @@ struct DemoBadge: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Where a card's zoom into its page starts (the Today tab's cards).
+    @Entry var zoomSpace: Namespace.ID? = nil
+}
+
+/// A page opened from inside another page: it slides in rather than zooming out of a Today card.
+struct PlainDetail: Hashable {
+    let kind: DetailKind
+}
+
 /// Shared frame of the three tabs (design): a big title with the settings button beside it, an optional line
 /// above the title, pull to refresh. The navigation bar stays hidden on the tab itself; pages pushed from it
-/// have their own.
+/// have their own. Today adds the day pill.
 struct Screen<Content: View>: View {
     @EnvironmentObject var model: AppModel
     let title: String
     let subtitle: String?
+    let days: Bool
     let content: Content
     @State private var settings = false
+    @Namespace private var zoom
 
-    init(_ title: String, subtitle: String? = nil, @ViewBuilder _ content: () -> Content) {
+    init(_ title: String, subtitle: String? = nil, days: Bool = false, @ViewBuilder _ content: () -> Content) {
         self.title = title
         self.subtitle = subtitle
+        self.days = days
         self.content = content()
     }
 
@@ -141,8 +203,12 @@ struct Screen<Content: View>: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.refresh() }
             .sheet(isPresented: $settings) { SettingsView().environmentObject(model) }
+            .environment(\.zoomSpace, zoom)
             // At the stack's root, where it stays put while the cards above it update.
-            .navigationDestination(for: DetailKind.self) { DetailView(kind: $0) }
+            .navigationDestination(for: DetailKind.self) { kind in
+                DetailView(kind: kind).navigationTransition(.zoom(sourceID: kind, in: zoom))
+            }
+            .navigationDestination(for: PlainDetail.self) { DetailView(kind: $0.kind) }
         }
     }
 
@@ -150,24 +216,56 @@ struct Screen<Content: View>: View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
                 if let subtitle {
-                    Text(subtitle).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.secondary)
+                    Text(subtitle).scaledFont(13, .semibold).monospacedDigit().foregroundStyle(Theme.secondary)
+                        .contentTransition(.numericText())
                 }
-                Text(title).font(.system(size: 34, weight: .heavy)).foregroundStyle(Theme.label)
+                Text(title).scaledFont(34, .heavy).foregroundStyle(Theme.label)
+                    .contentTransition(.numericText())
             }
             Spacer(minLength: 8)
             DemoBadge().padding(.bottom, 8)
+            if days { DayPill().padding(.bottom, 2) }
             Button { settings = true } label: {
                 Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 17, weight: .medium))
+                    .scaledFont(17, .medium)
                     .foregroundStyle(Theme.label)
                     .frame(width: 40, height: 40)
-                    .background(Color(hex: 0x282C38).opacity(0.6), in: Circle())
-                    .overlay(Circle().stroke(Theme.line, lineWidth: 0.5))
             }
+            // Glass only on what floats over the page: this button and the day pill, never the cards.
+            .glassEffect(.regular.interactive(), in: Circle())
             .accessibilityLabel(model.tr ? "Ayarlar" : "Settings")
             .padding(.bottom, 2)
         }
         .padding(.horizontal, 4)
         .padding(.top, 10)
+    }
+}
+
+/// The day pill (design): the previous day, back to today, the next day.
+struct DayPill: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { model.step(-1) } label: {
+                Image(systemName: "chevron.left").scaledFont(15, .semibold).frame(width: 38, height: 40)
+            }
+            .disabled(!model.canGoBack)
+            .accessibilityLabel(model.tr ? "Önceki gün" : "Previous day")
+            if model.shownDay != nil {
+                Button { model.showDay(nil) } label: {
+                    Text(model.tr ? "Bugün" : "Today").scaledFont(13, .bold).padding(.horizontal, 4).frame(height: 40)
+                }
+                .accessibilityLabel(model.tr ? "Bugüne dön" : "Back to today")
+            }
+            Button { model.step(1) } label: {
+                Image(systemName: "chevron.right").scaledFont(15, .semibold).frame(width: 38, height: 40)
+            }
+            .disabled(!model.canGoForward)
+            .accessibilityLabel(model.tr ? "Sonraki gün" : "Next day")
+        }
+        .foregroundStyle(Theme.label)
+        .glassEffect(.regular.interactive(), in: Capsule())
+        .animation(.snappy, value: model.shownDay == nil)
     }
 }

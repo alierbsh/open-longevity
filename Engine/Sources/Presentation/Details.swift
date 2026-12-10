@@ -11,6 +11,39 @@ public struct Details: Sendable, Codable {
         public let bandHigh: Double?
         /// Points outside the band.
         public let outside: [Bool]
+        /// What each point reads as under the finger ("3 Ara · 52 atım/dk"); nil where the point has no value.
+        public var tips: [String?]? = nil
+        /// The whole series in a sentence, for VoiceOver.
+        public var summary: String? = nil
+
+        /// A series with its tips and its sentence: `labels` names each point, `show` writes a value with its unit,
+        /// `latest` names the last point ("Dün gece").
+        static func make(_ values: [Double?], band: (Double, Double)?, pad: Double = 0.12, labels: [String],
+                         show: (Double) -> String, latest: String, _ lang: Language) -> Series {
+            var s = make(values, band: band, pad: pad)
+            s.tips = values.indices.map { i in values[i].map { (i < labels.count ? labels[i] + " · " : "") + show($0) } }
+            s.summary = spoken(values, band: band, show: show, latest: latest, lang)
+            return s
+        }
+
+        /// "En düşük 48, en yüksek 56 atım/dk. Dün gece 52 atım/dk. Alışılmış aralık 49 atım/dk ile 55 atım/dk arası."
+        static func spoken(_ values: [Double?], band: (Double, Double)?, show: (Double) -> String, latest: String,
+                           _ lang: Language) -> String {
+            let tr = lang == .tr
+            let all = values.compactMap { $0 }
+            guard let lo = all.min(), let hi = all.max() else { return tr ? "Veri yok." : "No data." }
+            var parts = [tr ? "En düşük \(show(lo)), en yüksek \(show(hi))." : "Lowest \(show(lo)), highest \(show(hi))."]
+            if let last = values.last ?? nil { parts.append("\(latest) \(show(last)).") }
+            if let b = band {
+                parts.append(tr ? "Alışılmış aralık \(show(b.0)) ile \(show(b.1)) arası." : "Usual range \(show(b.0)) to \(show(b.1)).")
+            }
+            return parts.joined(separator: " ")
+        }
+
+        /// Labels of the days `from`…`to` (day numbers of the pipeline) as "3 Ara".
+        static func dates(_ days: [Int], day d: Int, todayStart: Int, _ lang: Language) -> [String] {
+            days.map { Format.dayMonth(todayStart - (d - $0) * 86_400, lang) }
+        }
 
         static func make(_ values: [Double?], band: (Double, Double)?, pad: Double = 0.12) -> Series {
             let all = values.compactMap { $0 } + (band.map { [$0.0, $0.1] } ?? [])
@@ -53,6 +86,8 @@ public struct Details: Sendable, Codable {
         public let summary: String
         public let onset: String
         public let wake: String
+        /// Each point under the finger: "02:15 · 48 atım/dk".
+        public var tips: [String]? = nil
     }
 
     public struct RecoveryDetail: Sendable, Codable {
@@ -88,6 +123,12 @@ public struct Details: Sendable, Codable {
         public let monthNote: String
         public let howTitle: String
         public let how: String
+        /// The week's sleep bars under the finger: "Pzt · 7 sa 20 dk".
+        public var sleepTips: [String?]? = nil
+        /// The month in a sentence, for VoiceOver.
+        public var monthSummary: String? = nil
+        /// Calibrating: nights done of the 14 the range needs (the progress dots).
+        public var progress: Int? = nil
     }
 
     // MARK: Sleep
@@ -97,6 +138,17 @@ public struct Details: Sendable, Codable {
         public let duration: String
         public let share: String
         public let stage: RawData.Stage
+    }
+
+    public struct Block: Sendable, Codable, Equatable {
+        public let stage: RawData.Stage
+        public let from: Double
+        public let to: Double
+    }
+
+    public struct Tick: Sendable, Codable, Equatable {
+        public let at: Double
+        public let label: String
     }
 
     public struct Window: Sendable, Codable, Equatable {
@@ -135,6 +187,32 @@ public struct Details: Sendable, Codable {
         public let vitals: String
         public let howTitle: String
         public let how: String
+        /// The 14 nights under the finger: "3 Ara · 23:48–07:02".
+        public var windowTips: [String?]? = nil
+        /// The 14 nights' dates under the chart: "24 Kas".
+        public var windowDates: [String]? = nil
+        /// Each stage stretch: "Derin · 01:10–01:45" (same order as `blocks`).
+        public var stageTips: [String]? = nil
+        /// The hypnogram: each stretch from onset (0) to wake (1), and hour marks between them.
+        public var blocks: [Block]? = nil
+        public var ticks: [Tick]? = nil
+        /// The stages in sentences, for VoiceOver: through the night, and as shares of sleep.
+        public var stagesSummary: String? = nil
+        public var sharesSummary: String? = nil
+        /// Inside the dial: the 14-day regularity index and its label.
+        public var dialCenter: String? = nil
+        public var dialCenterLabel: String? = nil
+        public var dialSummary: String? = nil
+        /// The hypnogram's four lanes from the top: awake, REM, core, deep.
+        public var lanes: [String]? = nil
+        public var onset: String? = nil
+        public var wake: String? = nil
+        /// The 24-hour regularity dial: the 14 nights as rings, oldest inside.
+        public var dialTitle: String? = nil
+        public var dialLegend: String? = nil
+        /// The middle half of the 14 onsets and wakes: "23:30–00:25", with their labels.
+        public var dialFacts: [Fact]? = nil
+        public var dialNote: String? = nil
     }
 
     // MARK: Vitals
@@ -166,20 +244,24 @@ public struct Details: Sendable, Codable {
     public let load: LoadDetail
     public let daytime: DaytimeDetail
 
+    /// `daysAgo`: an earlier day opened from the day pill ("O sabah" instead of "Bu sabah").
     public init(_ p: Pipeline, snapshot s: Snapshot, today: Today, trends: TrendsPage, firstDay: Int, day d: Int,
-                workouts: [RawData.WorkoutRecord], stages: [Nights.Span]?, night: Nights.Curve?, updatedAt: Int?, _ lang: Language) {
+                workouts: [RawData.WorkoutRecord], stages: [Nights.Span]?, night: Nights.Curve?, updatedAt: Int?,
+                daysAgo: Int = 0, _ lang: Language) {
         let todayStart = firstDay + d * 86_400
-        recovery = Self.recovery(p, s, today: today, trends: trends, todayStart: todayStart, day: d, stages: stages, night: night, lang)
+        let past = daysAgo > 0
+        recovery = Self.recovery(p, s, today: today, trends: trends, todayStart: todayStart, day: d, stages: stages, night: night,
+                                 past: past, lang)
         sleep = Self.sleep(p, s, today: today, todayStart: todayStart, day: d, stages: stages, lang)
         vitals = Self.vitals(p, s, todayStart: todayStart, day: d, lang)
-        load = Self.load(p, s, today: today, todayStart: todayStart, day: d, workouts: workouts, lang)
-        daytime = Self.daytime(p, s, today: today, todayStart: todayStart, day: d, updatedAt: updatedAt, lang)
+        load = Self.load(p, s, today: today, todayStart: todayStart, day: d, workouts: workouts, past: past, lang)
+        daytime = Self.daytime(p, s, today: today, todayStart: todayStart, day: d, updatedAt: updatedAt, past: past, lang)
     }
 
     // MARK: - Recovery
 
     static func recovery(_ p: Pipeline, _ s: Snapshot, today t: Today, trends: TrendsPage, todayStart: Int, day d: Int,
-                         stages: [Nights.Span]?, night: Nights.Curve?, _ lang: Language) -> RecoveryDetail {
+                         stages: [Nights.Span]?, night: Nights.Curve?, past: Bool = false, _ lang: Language) -> RecoveryDetail {
         let tr = lang == .tr
         let r = s.recovery
         let inUsual = r.readings.values.filter { ($0.z.map { abs($0) <= 1 }) ?? false }.count
@@ -197,6 +279,8 @@ public struct Details: Sendable, Codable {
 
         // Each input over the last 14 nights against tonight's usual range.
         let nights = Array((d - 13)...d)
+        let nightLabels = Series.dates(nights, day: d, todayStart: todayStart, lang)
+        let lastNight = tr ? "Dün gece" : "Last night"
         let rows: [InputRow] = Today.chipOrder.map { i in
             let chip = t.recovery.chips.first { $0.input == i }
             let values: [Double?] = nights.map { n in
@@ -217,8 +301,19 @@ public struct Details: Sendable, Codable {
                 shown = values.map { $0.map { $0 - c } }
                 band = (b.0 - c, b.1 - c)
             }
-            return InputRow(name: Words.input(i, lang), value: chip?.value, unit: chip?.unit ?? "", range: chip?.usual,
-                            tag: chip?.zone.map { Words.zone($0, lang) }, zone: chip?.zone, series: Series.make(shown, band: band))
+            let unit = chip?.unit ?? ""
+            let show = { (x: Double) -> String in
+                let text: String
+                switch i {
+                case .resp: text = Format.number(x, decimals: 1, lang)
+                case .wtemp: text = Format.number(x, decimals: 1, signed: usual != nil, lang)
+                default: text = Format.number(x, lang)
+                }
+                return unit.isEmpty ? text : text + " " + unit
+            }
+            return InputRow(name: Words.input(i, lang), value: chip?.value, unit: unit, range: chip?.usual,
+                            tag: chip?.zone.map { Words.zone($0, lang) }, zone: chip?.zone,
+                            series: Series.make(shown, band: band, labels: nightLabels, show: show, latest: lastNight, lang))
         }
 
         // Through the night: 5-minute heart rate with deep sleep shaded.
@@ -234,7 +329,10 @@ public struct Details: Sendable, Codable {
                              : "bpm average · lowest \(Format.number(night.lowest, lang))"
             curve = NightCurve(points: night.points.map { [$0.minute / length, ($0.bpm - lo) / (hi - lo)] }, deep: deep,
                                summary: Format.number(night.mean, lang) + " " + summary,
-                               onset: Format.clock(night.onset), wake: Format.clock(night.wake))
+                               onset: Format.clock(night.onset), wake: Format.clock(night.wake),
+                               tips: night.points.map {
+                                   Format.clock(night.onset + Int($0.minute * 60)) + " · " + Format.number($0.bpm, lang) + " " + Words.bpm(lang)
+                               })
         }
 
         // Context: the last 7 nights' sleep against the typical night; the evening heart rate.
@@ -248,12 +346,25 @@ public struct Details: Sendable, Codable {
 
         // The last 30 days of Recovery from Trends.
         let month = Array((trends.metrics.first { $0.kind == .recovery }?.days ?? []).suffix(30))
-        let monthSeries = Series.make(month.map(\.value), band: (-1, 1), pad: 0.05)
+        var monthSeries = Series.make(month.map(\.value), band: (-1, 1), pad: 0.05)
         let monthMean = Series.make(month.map(\.mean), band: (-1, 1), pad: 0.05)
+        let monthLabels = Series.dates(Array((d - month.count + 1)...d), day: d, todayStart: todayStart, lang)
+        monthSeries.tips = month.indices.map { k in
+            month[k].value.map { monthLabels[k] + " · " + Words.level(Recovery.level($0), lang) }
+        }
+        let measured = month.compactMap(\.value)
+        let usualMornings = measured.filter { abs($0) <= 1 }.count
+        let monthSummary = measured.isEmpty ? (tr ? "Veri yok." : "No data.")
+            : (tr ? "Ölçülen \(measured.count) sabahın \(Format.trPossessive(usualMornings)) alışılmış aralıkta."
+                  : "\(usualMornings) of \(measured.count) measured mornings in the usual range.")
+        let sleepTips: [String?] = week.indices.map { k in
+            minutes[k].map { dayNames[k] + " · " + Format.duration(minutes: $0, lang) }
+        }
 
         return RecoveryDetail(
             date: Format.shortDate(todayStart, lang),
-            subtitle: tr ? "Bu sabah · dün gecenin ana uykusundan" : "This morning · from last night's main sleep",
+            subtitle: past ? (tr ? "O sabah · önceki gecenin ana uykusundan" : "That morning · from the night before's main sleep")
+                           : (tr ? "Bu sabah · dün gecenin ana uykusundan" : "This morning · from last night's main sleep"),
             title: tr ? "Toparlanma" : "Recovery",
             word: t.recovery.word, evidence: evidence, position: t.recovery.position,
             legend: tr ? ["alışılmış", "yakın", "uzak"] : ["usual", "near", "far"],
@@ -282,7 +393,8 @@ public struct Details: Sendable, Codable {
                           : "Dots are each morning's value, the line the 7-day average, the band the usual range.",
             howTitle: tr ? "Nasıl hesaplanıyor?" : "How is this calculated?",
             how: tr ? "Dört gece değeri, senin son 28 gecene göre. Yaşa ya da nüfus ortalamasına göre değil."
-                    : "Four overnight values, compared with your last 28 nights. Not with your age or a population average.")
+                    : "Four overnight values, compared with your last 28 nights. Not with your age or a population average.",
+            sleepTips: sleepTips, monthSummary: monthSummary, progress: t.recovery.progress)
     }
 
     // MARK: - Sleep
@@ -338,6 +450,67 @@ public struct Details: Sendable, Codable {
             let from = evening(e.onset)
             return Window(from: from, to: from + Double(e.wake - e.onset) / 3600)
         }
+        let nightLabels = Series.dates(nights, day: d, todayStart: todayStart, lang)
+        let windowTips: [String?] = nights.indices.map { k in
+            guard nights[k] >= 0, let e = p.nights.main[nights[k]] else { return nil }
+            return nightLabels[k] + " · " + Format.clock(e.onset) + "–" + Format.clock(e.wake)
+        }
+        let stageNames: [RawData.Stage: (String, String)] = [.deep: ("Derin", "Deep"), .core: ("Çekirdek", "Core"), .rem: ("REM", "REM"),
+                                                            .awake: ("Uyanık", "Awake"), .unspecified: ("Uyku", "Asleep")]
+        let shown = sc.minutesAsleep == nil ? [] : spans
+        let stageTips: [String] = shown.map { span in
+            let name = stageNames[span.stage].map { tr ? $0.0 : $0.1 } ?? ""
+            return name + " · " + Format.clock(span.start) + "–" + Format.clock(span.end)
+        }
+        // The hypnogram on the night from onset to wake, with a mark every two hours.
+        var blocks: [Block] = [], ticks: [Tick] = []
+        var stagesSummary: String?, sharesSummary: String?
+        if let e, e.wake > e.onset, !shown.isEmpty {
+            let length = Double(e.wake - e.onset)
+            func at(_ t: Int) -> Double { min(max(Double(t - e.onset) / length, 0), 1) }
+            blocks = shown.map { Block(stage: $0.stage, from: at($0.start), to: at($0.end)) }
+            var t = ((e.onset + 1800) / 3600 + 1) * 3600
+            while t < e.wake - 1800 {
+                ticks.append(Tick(at: at(t), label: Format.clock(t)))
+                t += 7200
+            }
+            // Where deep sleep and REM fell: the first and the second half of the night.
+            let half = e.onset + Int(length / 2)
+            func seconds(_ stage: RawData.Stage, before: Bool) -> Double {
+                Double(shown.filter { $0.stage == stage }.reduce(0) { sum, sp in
+                    let a = before ? sp.start : max(sp.start, half), b = before ? min(sp.end, half) : sp.end
+                    return sum + max(b - a, 0)
+                })
+            }
+            let deep = seconds(.deep, before: true) + seconds(.deep, before: false)
+            let rem = seconds(.rem, before: true) + seconds(.rem, before: false)
+            var parts: [String] = []
+            if deep > 0 {
+                let early = Format.percent(seconds(.deep, before: true) / deep * 100, lang)
+                parts.append(tr ? "derin uykunun \(early) kadarı gecenin ilk yarısında" : "\(early) of deep sleep in the first half of the night")
+            }
+            if rem > 0 {
+                let late = Format.percent(seconds(.rem, before: false) / rem * 100, lang)
+                parts.append(tr ? "REM’in \(late) kadarı ikinci yarısında" : "\(late) of REM in the second half")
+            }
+            stagesSummary = (tr ? "Uyku evreleri gece boyunca" : "Sleep stages through the night")
+                + (parts.isEmpty ? "." : ": " + parts.joined(separator: ", ") + ".")
+            let asleepRows = stageRows.filter { $0.stage != .awake }
+            sharesSummary = (tr ? "Uykunun " : "Sleep: ") + asleepRows.map { "\($0.name) \($0.duration), \($0.share)" }.joined(separator: "; ") + "."
+        }
+        // The dial: the middle half of the 14 onsets and wakes, on the clock that starts at 18:00.
+        func clock(_ h: Double) -> String { Format.clock(Int(((h + 18).truncatingRemainder(dividingBy: 24)) * 3600)) }
+        func middleHalf(_ hours: [Double]) -> String? {
+            guard hours.count >= 5 else { return nil }
+            let v = hours.sorted()
+            let a = v[Int((Double(v.count - 1) * 0.25).rounded())], b = v[Int((Double(v.count - 1) * 0.75).rounded())]
+            return clock(a) + "–" + clock(b)
+        }
+        var dialFacts: [Fact] = []
+        let onsetHalf = middleHalf(windows.compactMap { $0?.from }), wakeHalf = middleHalf(windows.compactMap { $0?.to })
+        if let a = onsetHalf { dialFacts.append(Fact(value: a, label: tr ? "dalış" : "asleep")) }
+        if let b = wakeHalf { dialFacts.append(Fact(value: b, label: tr ? "uyanış" : "awake")) }
+        let firstShown = nights.firstIndex { $0 >= 0 && p.nights.main[$0] != nil }
         let onsets = windows.compactMap { $0?.from }.sorted()
         var bedtime: Window?
         if onsets.count >= 5 {
@@ -346,7 +519,7 @@ public struct Details: Sendable, Codable {
         }
         let windowsNote: String
         if let b = bedtime {
-            func clock(_ h: Double) -> String { Format.clock(Int(((h + 18).truncatingRemainder(dividingBy: 24)) * 3600)) }
+            dialFacts.append(Fact(value: clock(b.from) + "–" + clock(b.to), label: tr ? "bu gece yatış" : "bedtime tonight"))
             windowsNote = tr ? "Bu gece için yatış aralığın \(clock(b.from))–\(clock(b.to)): son 14 gecenin ortanca yatışı ±30 dk."
                              : "Tonight's bedtime window is \(clock(b.from))–\(clock(b.to)): the median of the last 14 onsets ±30 min."
         } else {
@@ -379,7 +552,27 @@ public struct Details: Sendable, Codable {
             vitalsTitle: tr ? "Gece vitalleri" : "Night vitals", vitals: t.vitals.text,
             howTitle: tr ? "Nasıl hesaplanıyor?" : "How is this calculated?",
             how: tr ? "Ana uyku, uyanıklık hariç. Tipik süre son 90 gecenin ortancası; şekerlemeler ayrı sayılır."
-                    : "Main sleep, awake time excluded. Typical is the median of the last 90 nights; naps count separately.")
+                    : "Main sleep, awake time excluded. Typical is the median of the last 90 nights; naps count separately.",
+            windowTips: windowTips, windowDates: nightLabels, stageTips: stageTips, blocks: blocks, ticks: ticks,
+            stagesSummary: stagesSummary, sharesSummary: sharesSummary,
+            dialCenter: sc.regularity14.map { "SRI " + Format.number($0, lang) },
+            dialCenterLabel: sc.regularity14 == nil ? nil : (tr ? "düzen · 14 gün" : "regularity · 14 days"),
+            dialSummary: onsetHalf.map { a in
+                let wake = wakeHalf.map { tr ? ", uyanış \($0)" : ", waking \($0)" } ?? ""
+                return tr ? "Son 14 gecenin uyku saatleri 24 saatlik kadranda; gecelerin yarısında dalış \(a)\(wake)."
+                          : "The last 14 nights on a 24-hour dial; on half the nights asleep \(a)\(wake)."
+            },
+            lanes: tr ? ["Uyanık", "REM", "Çekirdek", "Derin"] : ["Awake", "REM", "Core", "Deep"],
+            onset: e.map { Format.clock($0.onset) }, wake: e.map { Format.clock($0.wake) },
+            dialTitle: tr ? "Düzen · 24 saat" : "Regularity · 24 hours",
+            dialLegend: firstShown.map { k in
+                let first = nightLabels[k]
+                return tr ? "içten dışa: \(first) → dün gece" : "inside out: \(first) → last night"
+            },
+            dialFacts: dialFacts,
+            dialNote: dialFacts.isEmpty ? (tr ? "Kadran en az 5 geceyle dolar." : "The dial fills after 5 nights.")
+                                        : (tr ? "Saatler son 14 gecenin ortadaki yarısı; halkalar aynı saatlerde üst üste bindikçe düzen artar."
+                                              : "Times are the middle half of the last 14 nights; the more the rings overlap, the more regular."))
     }
 
     // MARK: - Vitals
@@ -409,6 +602,7 @@ public struct Details: Sendable, Codable {
         }
         // Each vital over 30 nights against tonight's range.
         let nights = Array((d - 29)...d)
+        let nightLabels = Series.dates(nights, day: d, todayStart: todayStart, lang)
         let series: [Monitor.Vital: [Double?]] = [
             .sleepHR: nights.map { $0 >= 0 ? p.nightTable[$0]?.hrTrim : nil },
             .hrv: nights.map { $0 >= 0 ? p.nightTable[$0]?.lnNorm : nil },
@@ -431,16 +625,23 @@ public struct Details: Sendable, Codable {
             }
             let values = (series[v] ?? []).map { $0.map(shown) }
             let band = range.map { (shown($0.lowerBound), shown($0.upperBound)) }
+            let digits = v == .resp || v == .wtemp ? 1 : 0
             var note = ""
             if let b = band {
-                let digits = v == .resp || v == .wtemp ? 1 : 0
                 note = (tr ? "alışılmış " : "usual ") + Format.number(b.0, decimals: digits, signed: v == .wtemp, lang) + " / "
                     + Format.number(b.1, decimals: digits, signed: v == .wtemp, lang)
                 if m.outside.contains(v) { note += tr ? " · dışarıda" : " · outside" }
             } else {
                 note = tr ? "aralık oluşuyor" : "range forming"
             }
-            return VitalRow(label: tile.label, value: tile.value, unit: tile.unit, series: Series.make(values, band: band), note: note)
+            let show = { (x: Double) -> String in
+                let text = Format.number(x, decimals: digits, signed: v == .wtemp && band != nil, lang)
+                return tile.unit.isEmpty ? text : text + " " + tile.unit
+            }
+            return VitalRow(label: tile.label, value: tile.value, unit: tile.unit,
+                            series: Series.make(values, band: band, labels: nightLabels, show: show,
+                                                latest: tr ? "Dün gece" : "Last night", lang),
+                            note: note)
         }
         return VitalsDetail(
             date: Format.shortDate(todayStart, lang), title: tr ? "Gece vitalleri" : "Night vitals",

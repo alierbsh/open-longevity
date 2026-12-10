@@ -12,13 +12,13 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(t.subtitle).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
+                    Text(t.subtitle).scaledFont(13, .semibold).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
                     DesignCard(glow: Theme.purple, glowStrength: 0.22) {
                         HStack(spacing: 10) {
-                            Image(systemName: "lock.iphone").font(.system(size: 22)).foregroundStyle(Theme.purpleLight)
-                            Text(t.privacyTitle).font(.system(size: 17, weight: .bold)).foregroundStyle(Theme.label)
+                            Image(systemName: "lock.iphone").scaledFont(22).foregroundStyle(Theme.purpleLight)
+                            Text(t.privacyTitle).scaledFont(17, .bold).foregroundStyle(Theme.label)
                         }
-                        Text(t.privacy).font(.system(size: 14)).foregroundStyle(Theme.soft).padding(.top, 8)
+                        Text(t.privacy).scaledFont(14).foregroundStyle(Theme.soft).padding(.top, 8)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let s = model.board?.settings, model.source != .demo {
@@ -29,6 +29,7 @@ struct SettingsView: View {
                                 Legend(items: [(Theme.purple, t.legend[0]), (Theme.purple.opacity(0.35), t.legend[1]), (Theme.track, t.legend[2])])
                             }
                             CoverageGrid(nights: s.nights).frame(height: 7 * 14).padding(.top, 10)
+                                .chartAccessibility(t.coverageTitle, s.coverage)
                             Note(text: s.coverage).padding(.top, 8)
                         }
                     }
@@ -65,6 +66,16 @@ struct SettingsView: View {
                         Caption(text: t.profileTitle)
                         ValueRow(title: t.age, value: "\(Int(model.profile.age))")
                         ValueRow(title: t.sex, value: model.profile.female ? t.female : t.male)
+                        // Design B_Settings: words in front on Today, the numbers on the pages behind the cards.
+                        Toggle(isOn: $model.calm) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(model.tr ? "Sakin görünüm" : "Calm view").scaledFont(16).foregroundStyle(Theme.label)
+                                Text(model.tr ? "Kelimeler önde, sayılar ayrıntıda" : "Words in front, numbers in the details")
+                                    .scaledFont(13).foregroundStyle(Theme.secondary)
+                            }
+                        }
+                        .tint(Theme.purple)
+                        .padding(.vertical, 8)
                         SettingsRow(title: t.language, value: t.languageValue, systemImage: nil) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
@@ -114,12 +125,12 @@ struct SettingsRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 if let systemImage {
-                    Image(systemName: systemImage).font(.system(size: 15)).foregroundStyle(Theme.purpleLight).frame(width: 22)
+                    Image(systemName: systemImage).scaledFont(15).foregroundStyle(Theme.purpleLight).frame(width: 22)
                 }
-                Text(title).font(.system(size: 16)).foregroundStyle(Theme.label)
+                Text(title).scaledFont(16).foregroundStyle(Theme.label)
                 Spacer()
-                if let value { Text(value).font(.system(size: 15)).foregroundStyle(Theme.secondary) }
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.secondary)
+                if let value { Text(value).scaledFont(15).foregroundStyle(Theme.secondary) }
+                Image(systemName: "chevron.right").scaledFont(12, .bold).foregroundStyle(Theme.secondary)
             }
             .padding(.vertical, 11)
             .contentShape(Rectangle())
@@ -134,9 +145,9 @@ struct ValueRow: View {
 
     var body: some View {
         HStack {
-            Text(title).font(.system(size: 16)).foregroundStyle(Theme.label)
+            Text(title).scaledFont(16).foregroundStyle(Theme.label)
             Spacer()
-            Text(value).font(.system(size: 15)).monospacedDigit().foregroundStyle(Theme.secondary)
+            Text(value).scaledFont(15).monospacedDigit().foregroundStyle(Theme.secondary)
         }
         .padding(.vertical, 11)
     }
@@ -165,7 +176,6 @@ struct CoverageGrid: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .accessibilityHidden(true)
     }
 
     static func color(_ n: SettingsPage.Night) -> Color {

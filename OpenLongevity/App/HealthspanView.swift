@@ -2,6 +2,7 @@ import Presentation
 import SwiftUI
 
 struct HealthspanView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject var model: AppModel
 
     var body: some View {
@@ -34,7 +35,12 @@ struct HealthspanView: View {
                         }
                         .padding(.horizontal, 2)
                         if let trend = page.trend, trend.count >= 2 {
+                            let tips = page.trendTips ?? []
                             DirectionChart(points: trend, labels: page.trendLabels ?? []).frame(height: 150).padding(.top, 10)
+                                .scrubbing(count: trend.count, x: { i, w in DirectionChart.x(trend, i, width: w) },
+                                           tip: { i in i < tips.count ? tips[i] : nil })
+                                .chartAccessibility(page.directionTitle, page.trendSummary,
+                                                    points: trend.indices.compactMap { i in i < tips.count ? (tips[i], trend[i].favor) : nil })
                         }
                     }
                 }
@@ -43,7 +49,7 @@ struct HealthspanView: View {
                     if page.changes.isEmpty {
                         Card { Text(page.noChange ?? "").font(.footnote).foregroundStyle(Theme.soft) }
                     } else {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        LazyVGrid(columns: flexibleColumns(2, spacing: 10, typeSize), spacing: 10) {
                             ForEach(page.changes, id: \.title) { ChangeCardView(card: $0) }
                         }
                     }
@@ -74,7 +80,8 @@ private struct Hero: View {
                     Text(difference).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.purpleText)
                 }
                 if let position = page.position {
-                    AxisStrip(position: position).frame(height: 32).padding(.top, 8)
+                    // The value and its range are written above; the strip only draws them.
+                    AxisStrip(position: position).frame(height: 32).padding(.top, 8).accessibilityHidden(true)
                     HStack {
                         Text(page.axisFavor)
                         Spacer()
@@ -158,6 +165,7 @@ private struct ContributionRow: View {
                 }
             }
             .frame(height: 12)
+            .accessibilityHidden(true)
             if let d = c.definition {
                 Text(d).font(.caption).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -194,12 +202,19 @@ struct DirectionChart: View {
     let points: [HealthspanPage.TrendPoint]
     let labels: [String]
 
+    static func x(_ points: [HealthspanPage.TrendPoint], _ i: Int, width w: CGFloat) -> CGFloat {
+        guard let first = points.first, let last = points.last else { return 0 }
+        let span = Double(first.daysAgo - last.daysAgo)
+        return 24 + Double(first.daysAgo - points[i].daysAgo) / max(span, 1) * (w - 24)
+    }
+
     var body: some View {
         GeometryReader { g in
             let x0 = 24.0, w = g.size.width, plot = g.size.height - 18
             let values: [Double] = points.flatMap { (p: HealthspanPage.TrendPoint) -> [Double] in [p.low, p.high] } + [0]
             let lo = (values.min() ?? -1) - 0.3, hi = (values.max() ?? 1) + 0.3
-            let span = Double(points.last!.daysAgo - points.first!.daysAgo)
+            // Oldest first: days ago fall from the first point to the last.
+            let span = Double(points.first!.daysAgo - points.last!.daysAgo)
             let x = { (p: HealthspanPage.TrendPoint) in x0 + Double(points.first!.daysAgo - p.daysAgo) / max(span, 1) * (w - x0) }
             let y = { (v: Double) in 6 + (hi - v) / (hi - lo) * (plot - 12) }
             let mark = (hi - lo) > 3 ? 2.0 : 1.0
@@ -229,9 +244,9 @@ struct DirectionChart: View {
                     Text(labels[2]).position(x: w - 10, y: plot + 10)
                 }
             }
-            .font(.system(size: 10))
+            .scaledFont(10)
             .foregroundStyle(Theme.secondary)
         }
-        .accessibilityHidden(true)
+        .chartTextLimit()
     }
 }

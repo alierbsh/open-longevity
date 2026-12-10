@@ -11,5 +11,7 @@ struct RootView: View {
         }
         .tint(Theme.purpleLight)
         .preferredColorScheme(.dark)
+        // Text grows with the phone's setting up to the third accessibility size; the cards reflow there.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }
 }

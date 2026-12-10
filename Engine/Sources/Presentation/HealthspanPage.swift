@@ -74,6 +74,10 @@ public struct HealthspanPage: Sendable, Codable {
     public var trend: [TrendPoint]? = nil
     /// Month names under the chart: its first week, its middle, this week.
     public var trendLabels: [String]? = nil
+    /// Each week under the finger: "3 Ara · 1,2 yıl lehine (0,4 – 2,0)".
+    public var trendTips: [String]? = nil
+    /// The six months in a sentence, for VoiceOver.
+    public var trendSummary: String? = nil
     public let directionDetail: String?
     public let changesTitle: String
     public let changes: [ChangeCard]
@@ -303,6 +307,21 @@ extension HealthspanPage {
             return TrendPoint(daysAgo: 7 * k, favor: -v, low: -hi, high: -lo)
         }
         trend = points
+        let tr = lang == .tr
+        func years(_ x: Double) -> String {
+            let v = Format.number(abs(x), decimals: 1, lang)
+            if x > 0 { return tr ? "\(v) yıl lehine" : "\(v) years in your favor" }
+            if x < 0 { return tr ? "\(v) yıl aleyhine" : "\(v) years against you" }
+            return "0"
+        }
+        trendTips = points.map { pt in
+            Format.dayMonth(todayStart - pt.daysAgo * 86_400, lang) + " · " + years(pt.favor) + " ("
+                + Format.number(pt.low, decimals: 1, signed: true, lang) + " – " + Format.number(pt.high, decimals: 1, signed: true, lang) + ")"
+        }
+        if let a = points.first, let b = points.last {
+            trendSummary = tr ? "\(points.count) hafta. İlk hafta \(years(a.favor)), bu hafta \(years(b.favor))."
+                              : "\(points.count) weeks. First week \(years(a.favor)), this week \(years(b.favor))."
+        }
         if let first = points.first {
             let month = { (ago: Int) in Format.monthsShort[lang]![Format.Day(todayStart - ago * 86_400).month - 1] }
             trendLabels = [month(first.daysAgo), month(first.daysAgo / 2), month(0)]

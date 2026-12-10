@@ -101,7 +101,34 @@ final class SyncTests: XCTestCase {
             let copy = try JSONDecoder().decode(Board.self, from: JSONEncoder().encode(board))
             XCTAssertEqual(copy.today.sentence, board.today.sentence)
             XCTAssertEqual(copy.glance, board.glance)
+            // Healthspan's weeks under the finger.
+            XCTAssertEqual(board.healthspan.trendTips?.count, trend.count)
+            XCTAssertNotNil(board.healthspan.trendSummary)
         }
+    }
+
+    /// The day pill: an earlier day's Today and detail pages, worded for that day.
+    func testDayPages() throws {
+        let raw = Self.person.raw
+        var ledger = Ledger(firstDay: raw.firstDay, sleep: raw.sleep, age: 30)
+        ledger.advance(to: 119, age: 30, female: false) { raw.slice($0, count: 120) }
+        let history = History(ledger, profile: Self.profile, today: 119)
+        XCTAssertLessThan(history.earliest, 10)
+        let yesterday = history.page(118, .tr)
+        XCTAssertEqual(yesterday.day, 118)
+        XCTAssertEqual(yesterday.today.title, "Dün")
+        XCTAssertEqual(yesterday.details.recovery.subtitle, "O sabah · önceki gecenin ana uykusundan")
+        XCTAssertEqual(yesterday.details.load.todayTitle, "O gün")
+        XCTAssertFalse(yesterday.details.load.weekLabels.contains("Bugün"))
+        let earlier = history.page(110, .en)
+        XCTAssertEqual(earlier.today.title, Format.dayMonth(raw.firstDay + 110 * 86_400, .en))
+        XCTAssertTrue(earlier.today.hero.morning?.hasPrefix("woke ") ?? true)
+        // The same day as the board's own pages, apart from the wording.
+        let board = Board(ledger, profile: Self.profile, day: 119, updatedAt: nil, shifts: 20, .tr)
+        let same = history.page(119, .tr)
+        XCTAssertEqual(same.today.sentence, board.today.sentence)
+        XCTAssertEqual(same.details.sleep.duration, board.details.sleep.duration)
+        XCTAssertNotNil(history.night(of: 118))
     }
 
     func testGlanceFile() throws {

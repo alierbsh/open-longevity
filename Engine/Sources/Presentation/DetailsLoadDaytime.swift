@@ -54,6 +54,8 @@ extension Details {
         public let weeksNote: String
         public let howTitle: String
         public let how: String
+        /// The week's bars under the finger: "Sal · 183 · antrenman 120".
+        public var weekTips: [String]? = nil
     }
 
     static func activityName(_ a: String, _ lang: Language) -> String {
@@ -77,7 +79,7 @@ extension Details {
     }
 
     static func load(_ p: Pipeline, _ s: Snapshot, today t: Today, todayStart: Int, day d: Int,
-                     workouts: [RawData.WorkoutRecord], _ lang: Language) -> LoadDetail {
+                     workouts: [RawData.WorkoutRecord], past: Bool = false, _ lang: Language) -> LoadDetail {
         let tr = lang == .tr
         let l = s.load
         let word: String
@@ -94,7 +96,8 @@ extension Details {
         let total = loads.reduce(0.0) { $0 + ($1?.workouts ?? 0) + ($1?.outside ?? 0) }
         let weekStart = todayStart - 6 * 86_400
         let recent = workouts.filter { $0.start >= weekStart && $0.start < todayStart + 86_400 }.sorted { $0.start > $1.start }
-        var facts = [Fact(value: l.today.map { Format.number($0, lang) } ?? "–", label: tr ? "bugün, sürüyor" : "today, still going"),
+        var facts = [Fact(value: l.today.map { Format.number($0, lang) } ?? "–",
+                          label: past ? (tr ? "o gün" : "that day") : (tr ? "bugün, sürüyor" : "today, still going")),
                      Fact(value: String(recent.count), label: tr ? "antrenman" : "workouts")]
         if total > 0 {
             facts.append(Fact(value: Format.percent(fromWorkouts / total * 100, lang), label: tr ? "antrenmandan" : "from workouts"))
@@ -123,6 +126,13 @@ extension Details {
         let weekDays = stride(from: d - 49, through: d, by: 7).map { $0 }
         let weekValues = weekDays.map { $0 >= 0 ? p.daytime.load[$0].week : nil }
         let weekBand = l.bandLow.flatMap { lo in l.bandHigh.map { (lo, $0) } }
+        let dayLabels = days.map { $0 == d && !past ? (tr ? "Bugün" : "Today") : Format.weekdaysShort[lang]![Format.Day(todayStart - (d - $0) * 86_400).weekday] }
+        let weekTips: [String] = loads.indices.map { k in
+            guard let l = loads[k] else { return dayLabels[k] + " · " + (tr ? "veri yok" : "no data") }
+            var tip = dayLabels[k] + " · " + Format.number(l.workouts + l.outside, lang)
+            if l.workouts > 0 { tip += " · " + (tr ? "antrenman " : "workouts ") + Format.number(l.workouts, lang) }
+            return tip
+        }
         return LoadDetail(
             date: Format.shortDate(todayStart, lang),
             subtitle: tr ? "Son 7 gün · nabız yükü" : "Last 7 days · heart-rate load",
@@ -131,7 +141,7 @@ extension Details {
             scaleValue: l.week.map { min($0 / top, 1) },
             scaleBand: weekBand.map { [$0.0 / top, $0.1 / top] },
             facts: facts,
-            todayTitle: tr ? "Bugün · şu ana kadar" : "Today · so far",
+            todayTitle: past ? (tr ? "O gün" : "That day") : (tr ? "Bugün · şu ana kadar" : "Today · so far"),
             todayValue: l.today.map { Format.number($0, lang) },
             todayRange: t.loadTile.detail == nil ? nil : t.load.todayRange,
             todayScale: l.today.map { min($0 / todayTop, 1) },
@@ -141,19 +151,21 @@ extension Details {
             weekLegend: tr ? ["antrenman", "gün içi"] : ["workouts", "rest of the day"],
             weekWorkouts: loads.map { ($0?.workouts ?? 0) / dayTop },
             weekOutside: loads.map { ($0?.outside ?? 0) / dayTop },
-            weekLabels: days.map { $0 == d ? (tr ? "Bugün" : "Today") : Format.weekdaysShort[lang]![Format.Day(todayStart - (d - $0) * 86_400).weekday] },
+            weekLabels: dayLabels,
             workoutsTitle: tr ? "Antrenmanlar" : "Workouts",
             workoutsTag: tr ? "yük · nabız bölgelerinde dakika" : "load · minutes in heart-rate zones",
             workouts: rows,
             noWorkouts: tr ? "Son 7 günde antrenman yok." : "No workouts in the last 7 days.",
             weeksTitle: tr ? "Son 8 hafta" : "Last 8 weeks",
             weeksLegend: tr ? "alışılmış aralık" : "usual range",
-            weeks: Series.make(weekValues, band: weekBand),
+            weeks: Series.make(weekValues, band: weekBand, labels: Series.dates(weekDays, day: d, todayStart: todayStart, lang),
+                               show: { Format.number($0, lang) }, latest: tr ? "Bu hafta" : "This week", lang),
             weeksNote: tr ? "Aralık, önceki 8 haftanın %15–%85’i. Ölçek senin haftaların; başkasıyla karşılaştırılmaz."
                           : "The range is the 15th–85th percentile of the previous 8 weeks. The scale is your own weeks; it isn't compared with anyone.",
             howTitle: tr ? "Nasıl hesaplanıyor?" : "How is this calculated?",
             how: tr ? "Nabzın dinlenmenin ne kadar üstünde, ne kadar süre kaldığından. Antrenman dışında yalnızca belirgin efor sayılır."
-                    : "From how far above rest your heart rate was, and for how long. Outside workouts only clear effort counts.")
+                    : "From how far above rest your heart rate was, and for how long. Outside workouts only clear effort counts.",
+            weekTips: weekTips)
     }
 
     // MARK: Daytime
@@ -184,12 +196,12 @@ extension Details {
     }
 
     static func daytime(_ p: Pipeline, _ s: Snapshot, today t: Today, todayStart: Int, day d: Int, updatedAt: Int?,
-                        _ lang: Language) -> DaytimeDetail {
+                        past: Bool = false, _ lang: Language) -> DaytimeDetail {
         let tr = lang == .tr
         let chart = t.day.chart
-        var subtitle = tr ? "Bugün" : "Today"
-        if let w = p.nights.main[d]?.wake {
-            subtitle += " · " + Format.clock(w) + "–" + (updatedAt.map { Format.clock($0) } ?? "")
+        var subtitle = past ? Format.shortDate(todayStart, lang) : (tr ? "Bugün" : "Today")
+        if let w = p.nights.main[d]?.wake, let u = updatedAt {
+            subtitle += " · " + Format.clock(w) + "–" + Format.clock(u)
         }
         let above = chart?.above ?? []
         let sentence: String
@@ -242,7 +254,8 @@ extension Details {
             monthTitle: tr ? "Gündüz dinlenme nabzı · 30 gün" : "Daytime resting heart rate · 30 days",
             monthValue: s.daytime.restingHR.map { Format.number($0, lang) },
             monthDetail: monthDetail,
-            month: Series.make(values, band: band),
+            month: Series.make(values, band: band, labels: Series.dates(days, day: d, todayStart: todayStart, lang),
+                               show: { Format.number($0, lang) + " " + Words.bpm(lang) }, latest: tr ? "Bugün" : "Today", lang),
             monthNote: tr ? "Hareketsiz, antrenman dışı örneklerin alt onda birliği" + (readings.map { "; bugün \($0) ölçüm." } ?? ".")
                           : "The lowest tenth of still readings outside workouts" + (readings.map { "; \($0) readings today." } ?? "."),
             footer: tr ? "Bu ekran stres ölçmez. Yalnızca dururken nabzının, o saatteki alışılmış değerine göre nerede olduğunu gösterir."

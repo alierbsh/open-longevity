@@ -28,6 +28,16 @@ final class AppModel: ObservableObject {
     @Published private(set) var progress: Double?
     /// The first run's pages have been seen (or Health was connected before they existed).
     @Published private(set) var onboarded: Bool
+    /// The day Today and its pages show (nil: the newest, the board's) and that day's page.
+    @Published private(set) var shownDay: Int?
+    @Published private(set) var dayPage: DayPage?
+    /// Sakin görünüm: words in front on Today, the numbers on the pages behind the cards.
+    @Published var calm: Bool { didSet { UserDefaults.standard.set(calm, forKey: "calm") } }
+    /// What earlier days are built from: the last update's pipeline (and the sample person's samples).
+    private var history: History?
+    private var demoRaw: RawData?
+    private var pages: [Int: DayPage] = [:]
+    private var pageTask: Task<Void, Never>?
 
     let lang: Language
     private let reader = HealthReader()
@@ -43,6 +53,73 @@ final class AppModel: ObservableObject {
         source = saved
         profile = Profile(age: 30, female: false)
         onboarded = UserDefaults.standard.bool(forKey: "onboarded") || saved == .health
+        calm = UserDefaults.standard.bool(forKey: "calm")
+    }
+
+    // MARK: earlier days
+
+    var shownToday: Today? { shownDay == nil ? board?.today : (dayPage?.today ?? board?.today) }
+    var shownDetails: Details? { shownDay == nil ? board?.details : (dayPage?.details ?? board?.details) }
+    var canGoBack: Bool { history.map { (shownDay ?? $0.today) > $0.earliest } ?? false }
+    var canGoForward: Bool { shownDay != nil }
+
+    func step(_ days: Int) {
+        guard let h = history else { return }
+        showDay((shownDay ?? h.today) + days)
+    }
+
+    /// Opens an earlier day from the day pill; the newest day (or nil) is the board again.
+    func showDay(_ day: Int?) {
+        pageTask?.cancel()
+        guard let h = history, let day, day < h.today else {
+            shownDay = nil
+            dayPage = nil
+            return
+        }
+        let d = max(day, h.earliest)
+        shownDay = d
+        if let cached = pages[d] {
+            dayPage = cached
+            return
+        }
+        let lang = lang
+        pageTask = Task {
+            let page = await Task.detached(priority: .userInitiated) { h.page(d, lang) }.value
+            guard !Task.isCancelled, shownDay == d else { return }
+            dayPage = page
+            pages[d] = page
+            // Then with the night's stages and heart rate, from samples read for that night alone.
+            guard let e = h.night(of: d), let raw = await nightSamples(d, history: h) else { return }
+            let full = await Task.detached(priority: .userInitiated) {
+                h.page(d, stages: Nights.stages(raw, of: e), night: Nights.curve(raw, of: e), lang)
+            }.value
+            guard !Task.isCancelled, history?.today == h.today else { return }
+            pages[d] = full
+            if shownDay == d { dayPage = full }
+        }
+    }
+
+    /// One night's samples: the sample person's, or Health's for that night alone.
+    private func nightSamples(_ d: Int, history h: History) async -> RawData? {
+        switch source {
+        case .demo:
+            return demoRaw
+        case .health:
+            guard UIApplication.shared.isProtectedDataAvailable else { return nil }
+            let reader = reader
+            return try? await reader.raw(max(d - 1, 0)...d, firstDay: h.firstDay, count: h.today + 1)
+        }
+    }
+
+    /// A new update: earlier days are built from it, the day on screen again.
+    private func setHistory(_ h: History?) {
+        history = h
+        pages = [:]
+        if let d = shownDay, let h, d < h.today {
+            showDay(d)
+        } else {
+            showDay(nil)
+        }
     }
 
     func finishOnboarding() {
@@ -96,7 +173,10 @@ final class AppModel: ObservableObject {
     func useHealth() async {
         setSource(.health)
         // No sample numbers on screen while the first read runs: they would look like the person's own.
-        if !FileManager.default.fileExists(atPath: Self.ledgerURL.path) { board = nil }
+        if !FileManager.default.fileExists(atPath: Self.ledgerURL.path) {
+            board = nil
+            setHistory(nil)
+        }
         await sync(force: true)
     }
 
@@ -106,6 +186,12 @@ final class AppModel: ObservableObject {
     }
 
     private func setSource(_ s: Source) {
+        if s != source {
+            // Day numbers belong to one history: back to the newest day.
+            shownDay = nil
+            setHistory(nil)
+            demoRaw = nil
+        }
         source = s
         UserDefaults.standard.set(s.rawValue, forKey: "source")
     }
@@ -121,17 +207,22 @@ final class AppModel: ObservableObject {
     func showDemo() async {
         let now = Date(), lang = lang
         let days = 200
-        let board = await Task.detached(priority: .userInitiated) { () -> Board in
+        let (board, history, raw) = await Task.detached(priority: .userInitiated) { () -> (Board, History, RawData) in
             // Built the way Health's data is: a ledger, whose last day (today) is still going.
             let raw = SyntheticHealth(days: days, seed: 7, start: LocalTime.midnight(now) - (days - 1) * 86_400).raw
             var ledger = Ledger(firstDay: raw.firstDay, sleep: raw.sleep, age: 30)
             ledger.advance(to: days - 1, age: 30, female: false) { raw.slice($0, count: days) }
             let main = ledger.nights[days - 1]?.main
-            return Board(ledger, profile: Profile(age: 30, female: false), day: days - 1, updatedAt: LocalTime.seconds(now),
-                         stages: main.map { Nights.stages(raw, of: $0) }, night: main.flatMap { Nights.curve(raw, of: $0) }, lang)
+            let history = History(ledger, profile: Profile(age: 30, female: false), today: days - 1)
+            let board = Board(history.pipeline, workouts: ledger.workouts, firstDay: ledger.firstDay, day: days - 1,
+                              updatedAt: LocalTime.seconds(now), stages: main.map { Nights.stages(raw, of: $0) },
+                              night: main.flatMap { Nights.curve(raw, of: $0) }, lang)
+            return (board, history, raw)
         }.value
         profile = Profile(age: 30, female: false)
+        demoRaw = raw
         self.board = board
+        setHistory(history)
     }
 
     // MARK: Health
@@ -204,10 +295,14 @@ final class AppModel: ObservableObject {
             let main = today < ledger.nights.count ? ledger.nights[today]?.main : nil
             let stages = main.flatMap { e in latest.map { Nights.stages($0, of: e) } }
             let night = main.flatMap { e in latest.flatMap { Nights.curve($0, of: e) } }
-            let board = await Task.detached(priority: .userInitiated) {
-                Board(done, profile: profile, day: today, updatedAt: updated, stages: stages, night: night, lang)
+            let (board, history) = await Task.detached(priority: .userInitiated) { () -> (Board, History) in
+                let history = History(done, profile: profile, today: today)
+                let board = Board(history.pipeline, workouts: done.workouts, firstDay: done.firstDay, day: today, updatedAt: updated,
+                                  stages: stages, night: night, lang)
+                return (board, history)
             }.value
             self.board = board
+            setHistory(history)
             if let data = try? JSONEncoder().encode(board) {
                 try? data.write(to: Self.boardURL, options: [.atomic, .completeFileProtection])
             }
