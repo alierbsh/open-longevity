@@ -900,41 +900,64 @@ struct RegularityDial: View {
     let center: String?
     let centerLabel: String?
 
+    static let hours = ["00", "06", "12", "18"]
+
     /// Degrees for an hour on the 18:00 clock: midnight at the top, clockwise.
     static func angle(_ hour: Double) -> Double { -90 + (hour + 18) / 24 * 360 }
 
+    /// The dial's centre, its outer ring (the bedtime window) and the rings of the nights, oldest at `inner`.
+    struct Rings {
+        let center: CGPoint
+        let outer: CGFloat
+        let inner: CGFloat
+        let step: CGFloat
+    }
+
+    static func rings(_ size: CGSize, nights n: Int) -> Rings {
+        let outer: CGFloat = min(size.width, size.height) / 2 - 18
+        let inner: CGFloat = outer * 0.45
+        let step: CGFloat = n > 1 ? (outer - 9 - inner) / CGFloat(n - 1) : 0
+        return Rings(center: CGPoint(x: size.width / 2, y: size.height / 2), outer: outer, inner: inner, step: step)
+    }
+
+    static func point(_ c: CGPoint, _ r: CGFloat, radians a: Double) -> CGPoint {
+        CGPoint(x: c.x + r * CGFloat(cos(a)), y: c.y + r * CGFloat(sin(a)))
+    }
+
+    /// A mark every hour, longer every six.
+    static func ticks(_ c: CGPoint, _ outer: CGFloat) -> Path {
+        var p = Path()
+        for h in 0..<24 {
+            let a: Double = (Double(h) * 15 - 90) * .pi / 180
+            let long: CGFloat = h % 6 == 0 ? 9 : 6
+            p.move(to: point(c, outer + 3, radians: a))
+            p.addLine(to: point(c, outer + long, radians: a))
+        }
+        return p
+    }
+
+    /// Older nights fainter, last night full.
+    static func opacity(_ i: Int, of n: Int) -> Double {
+        i == n - 1 ? 1 : 0.25 + 0.55 * Double(i) / Double(max(n - 1, 1))
+    }
+
     var body: some View {
         GeometryReader { g in
-            let c = CGPoint(x: g.size.width / 2, y: g.size.height / 2)
-            let outer = min(g.size.width, g.size.height) / 2 - 18
-            let inner = outer * 0.45
-            let n = windows.count
-            let step = n > 1 ? (outer - 9 - inner) / Double(n - 1) : 0
+            let r = Self.rings(g.size, nights: windows.count)
             ZStack {
-                Path { p in
-                    for h in 0..<24 {
-                        let a = (-90 + Double(h) * 15) * .pi / 180
-                        let r1 = outer + 3, r2 = outer + (h % 6 == 0 ? 9 : 6)
-                        p.move(to: CGPoint(x: c.x + r1 * cos(a), y: c.y + r1 * sin(a)))
-                        p.addLine(to: CGPoint(x: c.x + r2 * cos(a), y: c.y + r2 * sin(a)))
-                    }
-                }
-                .stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                ForEach(["00", "06", "12", "18"].indices, id: \.self) { k in
-                    let a = (-90 + Double(k) * 90) * .pi / 180
-                    Text(["00", "06", "12", "18"][k]).scaledFont(10, .semibold).foregroundStyle(Theme.secondary)
-                        .position(x: c.x + (outer + 16) * cos(a), y: c.y + (outer + 16) * sin(a))
+                Self.ticks(r.center, r.outer)
+                    .stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                ForEach(0..<4, id: \.self) { k in
+                    Text(Self.hours[k]).scaledFont(10, .semibold).foregroundStyle(Theme.secondary)
+                        .position(Self.point(r.center, r.outer + 16, radians: (Double(k) * 90 - 90) * .pi / 180))
                 }
                 if let b = bedtime {
-                    Self.arc(c, outer - 2, b).stroke(Color.white.opacity(0.5), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    Self.arc(r.center, r.outer - 2, b).stroke(Color.white.opacity(0.5), style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 }
                 ForEach(windows.indices, id: \.self) { i in
                     if let win = windows[i] {
-                        let newest = i == n - 1
-                        Self.arc(c, inner + step * Double(i), win)
-                            .stroke(Theme.sleep.opacity(newest ? 1 : 0.25 + 0.55 * Double(i) / Double(max(n - 1, 1))),
-                                    style: StrokeStyle(lineWidth: newest ? 3.5 : 3, lineCap: .round))
-                            .shadow(color: newest ? Theme.sleep.opacity(0.9) : .clear, radius: 6)
+                        NightRing(path: Self.arc(r.center, r.inner + r.step * CGFloat(i), win),
+                                  opacity: Self.opacity(i, of: windows.count), newest: i == windows.count - 1)
                     }
                 }
                 VStack(spacing: 2) {
@@ -945,10 +968,22 @@ struct RegularityDial: View {
                         Text(centerLabel).scaledFont(11, .semibold).foregroundStyle(Theme.secondary)
                     }
                 }
-                .position(c)
+                .position(r.center)
             }
         }
         .chartTextLimit()
+    }
+
+    /// One night's ring.
+    struct NightRing: View {
+        let path: Path
+        let opacity: Double
+        let newest: Bool
+
+        var body: some View {
+            path.stroke(Theme.sleep.opacity(opacity), style: StrokeStyle(lineWidth: newest ? 3.5 : 3, lineCap: .round))
+                .shadow(color: newest ? Theme.sleep.opacity(0.9) : .clear, radius: 6)
+        }
     }
 
     static func arc(_ c: CGPoint, _ r: CGFloat, _ w: Details.Window) -> Path {
