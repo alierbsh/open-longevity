@@ -43,6 +43,8 @@ targets:
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # The app's Language row in iOS Settings shows even when the phone has a single language.
+        UIPrefersShowingLanguageSettings: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.alierbsh.openlongevity
