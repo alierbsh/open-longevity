@@ -123,7 +123,8 @@ public struct Ledger: Sendable, Codable {
         }
         if range.lowerBound == 0 { before = n.extra.filter { $0.label < 0 } }
         let only = Set(range)
-        let s = Daytime.Samples(r, nights: n, globals: globals)
+        // Today is still going: its waking day runs to the latest sample until tonight's onset is known.
+        let s = Daytime.Samples(r, nights: n, globals: globals, openEnd: true)
         let rests = Daytime.rests(r, samples: s, dayTable: dt, globals: globals, only: only)
         for d in range {
             let old = days[d]

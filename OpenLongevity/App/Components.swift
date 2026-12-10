@@ -108,15 +108,19 @@ struct DemoBadge: View {
     }
 }
 
-/// Shared frame of the three tabs: large title, settings button, pull to refresh.
+/// Shared frame of the three tabs (design): a big title with the settings button beside it, an optional line
+/// above the title, pull to refresh. The navigation bar stays hidden on the tab itself; pages pushed from it
+/// have their own.
 struct Screen<Content: View>: View {
     @EnvironmentObject var model: AppModel
     let title: String
+    let subtitle: String?
     let content: Content
     @State private var settings = false
 
-    init(_ title: String, @ViewBuilder _ content: () -> Content) {
+    init(_ title: String, subtitle: String? = nil, @ViewBuilder _ content: () -> Content) {
         self.title = title
+        self.subtitle = subtitle
         self.content = content()
     }
 
@@ -124,6 +128,7 @@ struct Screen<Content: View>: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    header
                     StatusBanner()
                     content
                 }
@@ -131,16 +136,34 @@ struct Screen<Content: View>: View {
                 .padding(.bottom, 32)
             }
             .background(ScreenBackground())
-            .navigationTitle(title)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { DemoBadge() }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { settings = true } label: { Image(systemName: "slider.horizontal.3") }
-                        .accessibilityLabel(model.tr ? "Ayarlar" : "Settings")
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.refresh() }
             .sheet(isPresented: $settings) { SettingsView().environmentObject(model) }
         }
+    }
+
+    var header: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let subtitle {
+                    Text(subtitle).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.secondary)
+                }
+                Text(title).font(.system(size: 34, weight: .heavy)).foregroundStyle(Theme.label)
+            }
+            Spacer(minLength: 8)
+            DemoBadge().padding(.bottom, 8)
+            Button { settings = true } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Theme.label)
+                    .frame(width: 40, height: 40)
+                    .background(Color(hex: 0x282C38).opacity(0.6), in: Circle())
+                    .overlay(Circle().stroke(Theme.line, lineWidth: 0.5))
+            }
+            .accessibilityLabel(model.tr ? "Ayarlar" : "Settings")
+            .padding(.bottom, 2)
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 10)
     }
 }

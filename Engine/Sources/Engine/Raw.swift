@@ -2,7 +2,7 @@
 /// (seconds since 1970-01-01 00:00 as if local time were UTC). `firstDay` is the local midnight of
 /// the first calendar day; day `i` starts at `firstDay + i * 86_400`.
 public struct RawData: Sendable {
-    public enum Stage: Int, Sendable {
+    public enum Stage: Int, Sendable, Codable {
         case inBed = 0, awake, core, deep, rem, unspecified
 
         public var asleep: Bool { rawValue >= Stage.core.rawValue }

@@ -14,6 +14,9 @@ public struct Today: Sendable, Codable {
         public let usual: String?
         public let zone: Words.Zone?
         public let missing: Bool
+        /// Where tonight sits on the chip's small scale (−3…3 spreads as 0…1); the usual range is its middle third.
+        public let dot: Double?
+        public let banded: Bool
     }
 
     public struct RecoveryCard: Sendable, Codable {
@@ -56,12 +59,31 @@ public struct Today: Sendable, Codable {
     public let vitals: Line
     public let daytime: Line
     public let context: [String]
+    // The design's header and cards.
+    public let title: String
+    /// "Pazartesi, 7 Aralık · 16:05".
+    public let dateLine: String
+    public let hero: Hero
+    public let sleepTile: SleepTile
+    public let loadTile: LoadTile
+    public let day: DayCard
+    public let night: NightCard
 
-    /// `firstDay` numbers the snapshot's day; `updatedAt` is the wall-clock time of the last update.
-    public init(_ s: Snapshot, firstDay: Int, updatedAt: Int? = nil, _ lang: Language) {
+    /// `firstDay` numbers the snapshot's day; `updatedAt` is the wall-clock time of the last update. `workouts`
+    /// and last night's `stages` come from outside the snapshot (the ledger keeps workouts, never samples).
+    public init(_ s: Snapshot, firstDay: Int, updatedAt: Int? = nil, workouts: [RawData.WorkoutRecord] = [],
+                stages: [Nights.Span]? = nil, _ lang: Language) {
         let tr = lang == .tr
-        date = Format.longDate(firstDay + s.day * 86_400, lang)
+        let todayStart = firstDay + s.day * 86_400
+        date = Format.longDate(todayStart, lang)
         updated = updatedAt.map { (tr ? "güncellendi " : "updated ") + Format.clock($0) }
+        title = tr ? "Bugün" : "Today"
+        dateLine = updatedAt.map { Format.dateTime($0, lang) } ?? date
+        hero = Self.hero(s, lang)
+        sleepTile = Self.sleepTile(s.sleep, stages: stages, lang)
+        loadTile = Self.loadTile(s.load, todayStart: todayStart, lang)
+        day = Self.dayCard(s.daytime, workouts: workouts, todayStart: todayStart, now: updatedAt, lang)
+        night = Self.nightCard(s.monitor, lang)
         recovery = Self.recovery(s.recovery, lang)
         sleep = Self.sleep(s.sleep, lang)
         load = Self.load(s.load, lang)
@@ -78,7 +100,7 @@ public struct Today: Sendable, Codable {
 
     // MARK: - Recovery
 
-    static let chipOrder: [Recovery.Input] = [.sleepHR, .hrv, .resp, .wtemp]
+    static let chipOrder: [Recovery.Input] = [.hrv, .sleepHR, .resp, .wtemp]
 
     static func recovery(_ r: Snapshot.RecoveryCard, _ lang: Language) -> RecoveryCard {
         let tr = lang == .tr
@@ -107,7 +129,8 @@ public struct Today: Sendable, Codable {
                                                                  .resp: ("/dk", "/min"), .wtemp: ("°C", "°C")]
         let unit = lang == .tr ? units[i]!.tr : units[i]!.en
         guard let r = reading, let v = r.value else {
-            return Chip(input: i, name: Words.input(i, lang), value: nil, unit: unit, usual: nil, zone: nil, missing: true)
+            return Chip(input: i, name: Words.input(i, lang), value: nil, unit: unit, usual: nil, zone: nil, missing: true, dot: nil,
+                        banded: false)
         }
         // Health gives wrist temperature in degrees; like Apple's own view it reads as the difference from the
         // person's center (the middle of the usual range), and as degrees until that range exists.
@@ -128,7 +151,8 @@ public struct Today: Sendable, Codable {
             usual = (lang == .tr ? "alışılmış " : "usual ") + range
         }
         return Chip(input: i, name: Words.input(i, lang), value: show(v), unit: unit, usual: usual,
-                    zone: r.z.map { Words.zone($0) }, missing: false)
+                    zone: r.z.map { Words.zone($0) }, missing: false, dot: r.z.map { (min(max($0, -3), 3) + 3) / 6 },
+                    banded: r.low != nil && r.high != nil)
     }
 
     // MARK: - Sleep

@@ -87,9 +87,26 @@ final class TodayTests: XCTestCase {
         XCTAssertEqual(en.recovery.word, "Usual")
         XCTAssertEqual(tr.recovery.evidence, "4 girdinin 4’ü · 28 gecelik aralık")
         XCTAssertEqual(en.recovery.evidence, "4 of 4 inputs · 28-night range")
-        XCTAssertEqual(tr.recovery.chips.map(\.usual), ["alışılmış 51–55", "alışılmış 52–70", "alışılmış 13,8–14,8", "alışılmış \u{2212}0,3 / +0,3"])
-        XCTAssertEqual(en.recovery.chips.map(\.usual), ["usual 51–55", "usual 52–70", "usual 13.8–14.8", "usual \u{2212}0.3 / +0.3"])
-        XCTAssertEqual(tr.recovery.chips.map(\.value), ["52", "61", "14,6", "+0,1"])
+        // The design's order: HRV first.
+        XCTAssertEqual(tr.recovery.chips.map(\.usual), ["alışılmış 52–70", "alışılmış 51–55", "alışılmış 13,8–14,8", "alışılmış \u{2212}0,3 / +0,3"])
+        XCTAssertEqual(en.recovery.chips.map(\.usual), ["usual 52–70", "usual 51–55", "usual 13.8–14.8", "usual \u{2212}0.3 / +0.3"])
+        XCTAssertEqual(tr.recovery.chips.map(\.value), ["61", "52", "14,6", "+0,1"])
+        XCTAssertEqual(tr.recovery.chips.map { (($0.dot ?? -1) * 1000).rounded() / 1000 }, [0.55, 0.533, 0.6, 0.567])
+        XCTAssertTrue(tr.recovery.chips.allSatisfy(\.banded))
+        // The design's header and small cards.
+        XCTAssertEqual(tr.title, "Bugün")
+        XCTAssertEqual(tr.sleepTile.value, "7:05")
+        XCTAssertEqual(tr.sleepTile.detail, "tipik 7:20 · alışılmış")
+        XCTAssertEqual(en.sleepTile.detail, "typical 7:20 · usual")
+        XCTAssertEqual(tr.loadTile.value, "265")
+        XCTAssertEqual(tr.loadTile.detail, "alışılmış 210–350")
+        XCTAssertEqual(en.loadTile.caption, "Load · 7 days")
+        XCTAssertEqual(tr.loadTile.first, "Sal")
+        XCTAssertEqual(tr.night.summary, "6/6 alışılmış")
+        XCTAssertEqual(tr.night.note, "Son 14 gece; bant kişisel aralığın. Solunum yukarı kayıyor.")
+        XCTAssertEqual(en.night.note, "Last 14 nights; the band is your personal range. Respiration drifting up.")
+        XCTAssertEqual(tr.night.tiles.map(\.label), ["Uyku nabzı", "HRV", "Solunum", "Sıcaklık", "SpO₂", "Gündüz"])
+        XCTAssertEqual(tr.day.value, "dinlenme 58 atım/dk")
         XCTAssertEqual(tr.sleep.sentence, "Dün gece 7 sa 05 dk. Son 7 gece tipik sürenin 15 dk altında.")
         XCTAssertEqual(en.sleep.sentence, "7 h 05 min last night. The last 7 nights ran 15 min below your typical.")
         XCTAssertEqual(tr.sleep.typical, "tipik 7:20")
@@ -423,5 +440,61 @@ final class OnboardingTests: XCTestCase {
         let tr = Preparation(p, firstDay: person.raw.firstDay, day: 19, historyDays: 20, .tr)
         XCTAssertEqual(tr.pills.last?.text, "Uzun vade hesaplanıyor")
         XCTAssertFalse(tr.pills.last!.ready)
+    }
+}
+
+/// The design's Today cards on a synthetic history.
+final class TodayCardsTests: XCTestCase {
+    static let person = SyntheticHealth(days: 200, seed: 7)
+    /// As the app builds it: a ledger, whose last day (today) is still going.
+    static let pipeline: Pipeline = {
+        let raw = person.raw
+        var ledger = Ledger(firstDay: raw.firstDay, sleep: raw.sleep, age: 30)
+        ledger.advance(to: raw.days - 1, age: 30, female: false) { raw.slice($0, count: raw.days) }
+        return Pipeline(ledger, age: 30, female: false)
+    }()
+
+    func testLastNightsStages() throws {
+        let raw = Self.person.raw
+        let e = try XCTUnwrap(Self.pipeline.nights.main[199])
+        let spans = Nights.stages(raw, of: e)
+        XCTAssertFalse(spans.isEmpty)
+        XCTAssertEqual(spans.first?.start, e.onset)
+        XCTAssertTrue(spans.allSatisfy { $0.stage != .inBed && $0.start >= e.onset && $0.end <= e.wake && $0.end > $0.start })
+        XCTAssertEqual(zip(spans, spans.dropFirst()).filter { $0.0.end > $0.1.start }.count, 0)
+    }
+
+    func testTheCardsOfADay() throws {
+        let raw = Self.person.raw, p = Self.pipeline
+        let s = p.snapshot(on: 199, direction: false)
+        let start = raw.firstDay + 199 * 86_400
+        let stages = Nights.stages(raw, of: try XCTUnwrap(p.nights.main[199]))
+        let t = Today(s, firstDay: raw.firstDay, updatedAt: start + 16 * 3600,
+                      workouts: raw.workouts.filter { $0.end > start && $0.start < start + 86_400 }, stages: stages, .tr)
+        XCTAssertEqual(t.sleepTile.stages.reduce(0) { $0 + $1.share }, 1, accuracy: 1e-9)
+        XCTAssertNotNil(t.sleepTile.onset)
+        XCTAssertTrue(t.hero.morning?.hasPrefix("bu sabah") == true)
+        XCTAssertEqual(t.loadTile.bars.count, 7)
+        let chart = try XCTUnwrap(t.day.chart)
+        XCTAssertFalse(chart.band.isEmpty)
+        XCTAssertFalse(chart.line.isEmpty)
+        XCTAssertEqual(chart.now, 16)
+        XCTAssertTrue(chart.low < chart.high)
+        XCTAssertTrue(t.day.note.hasPrefix("Mor bant saatin alışılmış aralığı."))
+        XCTAssertEqual(t.night.tiles.count, 6)
+        let hr = t.night.tiles[0]
+        XCTAssertNotNil(hr.value)
+        XCTAssertEqual(hr.points.count, Pipeline.vitalNights)
+        XCTAssertTrue(hr.points.compactMap { $0 }.allSatisfy { (0...1).contains($0) })
+        XCTAssertNotNil(hr.bandLow)
+    }
+
+    /// Hours with no usual value yet: no band, and the note says when it comes.
+    func testAnEarlyDayHasNoBand() {
+        let short = SyntheticHealth(days: 6, seed: 7)
+        let p = Pipeline(short.raw, age: 30, female: false)
+        let t = Today(p.snapshot(on: 5, direction: false), firstDay: short.raw.firstDay, .en)
+        XCTAssertTrue(t.day.chart?.band.isEmpty ?? true)
+        XCTAssertTrue(t.day.note.hasPrefix("Each hour's usual range is drawn after"))
     }
 }

@@ -48,6 +48,31 @@ public enum Daytime {
         public var stripEpisodes: [Int?]
         public var status: [Status]
         public var eveningZ: [Double?]
+        /// Each day's part (its hourly still heart rate feeds the day's chart).
+        public var parts: [Part?] = []
+    }
+
+    /// A day's still heart rate hour by hour against the usual value at that hour: what the strip reads.
+    public struct Hours: Sendable, Codable, Equatable {
+        /// Median of the previous 28 days' medians at each hour (at least 10 days), 24 values.
+        public let usual: [Double?]
+        /// The person's within-day spread; the band is usual ± `stripK` spreads.
+        public let spread: Double?
+        /// The day's own median still heart rate per hour, 24 values.
+        public let today: [Double?]
+    }
+
+    public static func hours(_ parts: [Part?], day d: Int) -> Hours? {
+        guard parts.indices.contains(d) else { return nil }
+        let lo = Swift.max(0, d - profileDays)
+        let usual: [Double?] = (0..<24).map { h in
+            let prior = (lo..<d).compactMap { parts[$0]?.hourMedians[h] }
+            return prior.count >= profileMinDays ? Stats.median(prior) : nil
+        }
+        let squares = (lo..<d).compactMap { parts[$0]?.squaredResidual }
+        let spread = squares.count >= profileMinDays ? Stats.mean(squares).squareRoot() : nil
+        let today = parts[d]?.hourMedians ?? [Double?](repeating: nil, count: 24)
+        return Hours(usual: usual, spread: spread, today: today)
     }
 
     /// What the whole history decides once. The batch engine works these out from all the data;
@@ -201,7 +226,9 @@ public enum Daytime {
         let still: [Bool]
         var awake: [Bool] { ts.indices.map { dayIndex[$0] >= 0 && !inWorkout[$0] } }
 
-        init(_ raw: RawData, nights n: Nights.Result, globals g: Globals) {
+        /// `openEnd`: the last day is today and still going: its samples run from the wake to the end of the
+        /// data (the batch engine, like the reference, waits for the next night's onset).
+        init(_ raw: RawData, nights n: Nights.Result, globals g: Globals, openEnd: Bool = false) {
             let hr = raw.heartRate
             ts = hr.map(\.time); bpm = hr.map(\.bpm); motion = hr.map(\.motion)
             inWorkout = Summaries.inWorkout(raw)
@@ -211,6 +238,11 @@ public enum Daytime {
                 guard let wake = n.main[i]?.wake, i + 1 < raw.days, let next = n.main[i + 1]?.onset else { continue }
                 let a = Search.sorted(ts, wake, right: true), b = Search.sorted(ts, next)
                 if b > a { for k in a..<b { index[k] = i } }
+            }
+            let last = raw.days - 1
+            if openEnd, last >= 0, last < n.main.count, let wake = n.main[last]?.wake,
+               last + 1 >= n.main.count || n.main[last + 1]?.onset == nil {
+                for k in Search.sorted(ts, wake, right: true)..<hr.count where index[k] == -1 { index[k] = last }
             }
             if g.noNights {
                 for k in 0..<hr.count {
@@ -373,7 +405,7 @@ public enum Daytime {
         return Result(stillKind: g.stillKind, rhrApple: rests.map { $0?.rhrApple }, anchor: anchor,
                       sedP10: rests.map { $0?.sedP10 }, sedCount: rests.map { $0?.sedCount }, hrMax: g.hrMax,
                       hrMaxObserved: g.hrMaxObserved, load: load, dayRHR: dayRHR, dayRHRZ: dayZ, stripEpisodes: strip,
-                      status: status, eveningZ: eveningZ)
+                      status: status, eveningZ: eveningZ, parts: parts)
     }
 
     /// The batch computation over all the data.

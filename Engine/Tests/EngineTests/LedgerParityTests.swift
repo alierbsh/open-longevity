@@ -21,8 +21,14 @@ final class LedgerParityTests: XCTestCase {
     }
 
     func assertSame(_ a: Pipeline, _ b: Pipeline, _ name: String) {
+        let today = a.recovery.count - 1
         for d in a.recovery.indices {
             let at = "\(name) day \(d)"
+            // The ledger's last day is today, still going: its waking day runs to the latest sample, where the
+            // batch (like the reference) waits for the next night's onset.
+            if d == today {
+                XCTAssertTrue(b.daytime.dayRHR[d] == nil || a.daytime.dayRHR[d] != nil, "\(at) today is open")
+            }
             assertClose(a.recovery[d].composite, b.recovery[d].composite, "\(at) recovery")
             XCTAssertEqual(a.recovery[d].status, b.recovery[d].status, at)
             assertClose(a.sleep[d].sri14, b.sleep[d].sri14, "\(at) sri")
@@ -32,13 +38,17 @@ final class LedgerParityTests: XCTestCase {
             XCTAssertEqual(a.sleep[d].broken, b.sleep[d].broken, at)
             XCTAssertEqual(a.sleep[d].status, b.sleep[d].status, at)
             assertClose(a.daytime.anchor[d], b.daytime.anchor[d], "\(at) anchor")
-            assertClose(a.daytime.sedP10[d], b.daytime.sedP10[d], "\(at) sed p10")
+            if d < today {
+                assertClose(a.daytime.sedP10[d], b.daytime.sedP10[d], "\(at) sed p10")
+            }
             assertClose(a.daytime.load[d].load, b.daytime.load[d].load, "\(at) load")
             assertClose(a.daytime.load[d].bandLow, b.daytime.load[d].bandLow, "\(at) band")
             XCTAssertEqual(a.daytime.load[d].label, b.daytime.load[d].label, at)
-            assertClose(a.daytime.dayRHR[d], b.daytime.dayRHR[d], "\(at) day rhr")
-            XCTAssertEqual(a.daytime.stripEpisodes[d], b.daytime.stripEpisodes[d], "\(at) strip")
-            XCTAssertEqual(a.daytime.status[d], b.daytime.status[d], at)
+            if d < today {
+                assertClose(a.daytime.dayRHR[d], b.daytime.dayRHR[d], "\(at) day rhr")
+                XCTAssertEqual(a.daytime.stripEpisodes[d], b.daytime.stripEpisodes[d], "\(at) strip")
+                XCTAssertEqual(a.daytime.status[d], b.daytime.status[d], at)
+            }
             assertClose(a.daytime.eveningZ[d], b.daytime.eveningZ[d], "\(at) evening")
             assertClose(Double(a.monitor[d].vitals), Double(b.monitor[d].vitals), "\(at) vitals")
             XCTAssertEqual(a.monitor[d].flag, b.monitor[d].flag, at)

@@ -141,3 +141,30 @@ public enum Nights {
         return Result(main: main, tst24: tst24, nExtra: nExtra, extra: extra, allMain: allMain, boundary: hour)
     }
 }
+
+extension Nights {
+    /// A stretch of one sleep stage inside a night.
+    public struct Span: Sendable, Codable, Equatable {
+        public let start, end: Int
+        public let stage: RawData.Stage
+    }
+
+    /// The stages of a main sleep from the source the night was read from, clipped to onset and wake,
+    /// in-bed time left out and neighbouring stretches of the same stage joined.
+    public static func stages(_ raw: RawData, of e: Episode) -> [Span] {
+        let pieces = raw.sleep
+            .filter { $0.source == e.source && $0.stage != .inBed && $0.end > e.onset && $0.start < e.wake }
+            .sorted { $0.start < $1.start }
+        var out: [Span] = []
+        for p in pieces {
+            let a = max(p.start, e.onset, out.last?.end ?? e.onset), b = min(p.end, e.wake)
+            guard b > a else { continue }
+            if let last = out.last, last.stage == p.stage, last.end == a {
+                out[out.count - 1] = Span(start: last.start, end: b, stage: p.stage)
+            } else {
+                out.append(Span(start: a, end: b, stage: p.stage))
+            }
+        }
+        return out
+    }
+}

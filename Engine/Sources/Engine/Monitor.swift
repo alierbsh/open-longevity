@@ -38,6 +38,8 @@ public enum Monitor {
         public let outCount: Int?
         public let flag: Bool?
         public let status: Status
+        /// Each vital's own range: center ± `outZ` spreads of its 28 nights.
+        public var range: [Vital: ClosedRange<Double>] = [:]
     }
 
     /// `series` holds one value per day for each vital. For `.dayRHR` pass the daytime resting
@@ -51,9 +53,13 @@ public enum Monitor {
         }
         return (0..<count).map { i in
             var z: [Vital: Double] = [:], out: [Vital: Bool] = [:], drift: [Vital: Double] = [:]
+            var range: [Vital: ClosedRange<Double>] = [:]
             for v in Vital.allCases {
                 let s = values[v] ?? []
                 let b = baselines[v]![i]
+                if b.state == .ready, let c = b.center, let sp = b.spread, sp.isFinite, sp >= 0 {
+                    range[v] = (c - outZ * sp)...(c + outZ * sp)
+                }
                 if b.state == .ready, i < s.count, let x = s[i], let c = b.center, let sp = b.spread {
                     let zz = (x - c) / sp
                     if !zz.isNaN {
@@ -72,7 +78,7 @@ public enum Monitor {
             let outCount: Int? = vitals > 0 ? out.values.filter { $0 }.count : nil
             let flag: Bool? = vitals >= 2 ? (outCount ?? 0) >= minOut : nil
             let status: Status = vitals == 0 ? .noData : (vitals < Vital.allCases.count ? .partial : .full)
-            return Day(z: z, out: out, drift: drift, vitals: vitals, outCount: outCount, flag: flag, status: status)
+            return Day(z: z, out: out, drift: drift, vitals: vitals, outCount: outCount, flag: flag, status: status, range: range)
         }
     }
 }

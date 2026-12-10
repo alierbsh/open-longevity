@@ -12,19 +12,23 @@ public struct Board: Sendable, Codable {
     public let preparation: Preparation?
 
     /// `updatedAt` is the engine-clock time of the update; `shifts` the permutations behind Trends.
+    /// `stages`: last night's sleep stages, from the samples the last update read (the ledger keeps none).
     public init(_ p: Pipeline, workouts: [RawData.WorkoutRecord], firstDay: Int, day: Int, updatedAt: Int?,
-                shifts: Int = Effects.shifts, _ lang: Language) {
+                stages: [Nights.Span]? = nil, shifts: Int = Effects.shifts, _ lang: Language) {
         let s = p.snapshot(on: day)
         self.day = day
-        today = Today(s, firstDay: firstDay, updatedAt: updatedAt, lang)
+        let todayStart = firstDay + day * 86_400
+        today = Today(s, firstDay: firstDay, updatedAt: updatedAt,
+                      workouts: workouts.filter { $0.end > todayStart && $0.start < todayStart + 86_400 }, stages: stages, lang)
         healthspan = HealthspanPage(s.healthspan, age: p.age, female: p.female, lang)
         trends = TrendsPage(Effects.compute(Effects.Inputs(p, workouts: workouts, firstDay: firstDay), end: day, shifts: shifts), lang)
         glance = Glance(s, updated: updatedAt, age: p.age, lang: lang)
         preparation = Preparation(p, firstDay: firstDay, day: day, historyDays: min(day + 1, LedgerSync.historyDays), lang)
     }
 
-    public init(_ ledger: Ledger, profile: Profile, day: Int, updatedAt: Int?, shifts: Int = Effects.shifts, _ lang: Language) {
+    public init(_ ledger: Ledger, profile: Profile, day: Int, updatedAt: Int?, stages: [Nights.Span]? = nil,
+                shifts: Int = Effects.shifts, _ lang: Language) {
         self.init(Pipeline(ledger, age: profile.age, female: profile.female), workouts: ledger.workouts, firstDay: ledger.firstDay,
-                  day: day, updatedAt: updatedAt, shifts: shifts, lang)
+                  day: day, updatedAt: updatedAt, stages: stages, shifts: shifts, lang)
     }
 }

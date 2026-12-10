@@ -122,9 +122,13 @@ final class AppModel: ObservableObject {
         let now = Date(), lang = lang
         let days = 200
         let board = await Task.detached(priority: .userInitiated) { () -> Board in
-            let s = SyntheticHealth(days: days, seed: 7, start: LocalTime.midnight(now) - (days - 1) * 86_400)
-            let p = Pipeline(s.raw, age: 30, female: false)
-            return Board(p, workouts: s.raw.workouts, firstDay: s.raw.firstDay, day: days - 1, updatedAt: LocalTime.seconds(now), lang)
+            // Built the way Health's data is: a ledger, whose last day (today) is still going.
+            let raw = SyntheticHealth(days: days, seed: 7, start: LocalTime.midnight(now) - (days - 1) * 86_400).raw
+            var ledger = Ledger(firstDay: raw.firstDay, sleep: raw.sleep, age: 30)
+            ledger.advance(to: days - 1, age: 30, female: false) { raw.slice($0, count: days) }
+            let stages = ledger.nights[days - 1]?.main.map { Nights.stages(raw, of: $0) }
+            return Board(ledger, profile: Profile(age: 30, female: false), day: days - 1, updatedAt: LocalTime.seconds(now),
+                         stages: stages, lang)
         }.value
         profile = Profile(age: 30, female: false)
         self.board = board
@@ -158,19 +162,25 @@ final class AppModel: ObservableObject {
             // Unreadable after an update that changed its shape: built again from Health below.
             stored = try? Ledger.load(from: url)
         }
+        // The samples the update reads: last night's stages come from them (the ledger keeps no samples).
+        var latest: RawData?
         do {
             var ledger: Ledger
             if let saved = stored {
                 let today = LocalTime.day(now, firstDay: saved.firstDay, in: zone)
                 if let next = try await LedgerSync.advance(saved, to: today, profile: profile, fetch: { days in
-                    try await reader.raw(days, firstDay: saved.firstDay, count: today + 1)
+                    let r = try await reader.raw(days, firstDay: saved.firstDay, count: today + 1)
+                    latest = r
+                    return r
                 }) {
                     ledger = next
                 } else {
                     status = .reading
                     progress = 0
                     ledger = try await LedgerSync.start(firstDay: saved.firstDay, today: today, profile: profile) { days in
-                        try await reader.raw(days, firstDay: saved.firstDay, count: today + 1, progress: Self.report)
+                        let r = try await reader.raw(days, firstDay: saved.firstDay, count: today + 1, progress: Self.report)
+                        latest = r
+                        return r
                     }
                 }
             } else {
@@ -179,7 +189,9 @@ final class AppModel: ObservableObject {
                 let firstDay = LocalTime.midnight(now, in: zone) - LedgerSync.historyDays * 86_400
                 let today = LedgerSync.historyDays
                 ledger = try await LedgerSync.start(firstDay: firstDay, today: today, profile: profile) { days in
-                    try await reader.raw(days, firstDay: firstDay, count: today + 1, progress: Self.report)
+                    let r = try await reader.raw(days, firstDay: firstDay, count: today + 1, progress: Self.report)
+                    latest = r
+                    return r
                 }
             }
             progress = nil
@@ -189,8 +201,9 @@ final class AppModel: ObservableObject {
             let today = LocalTime.day(now, firstDay: ledger.firstDay, in: zone)
             let updated = LocalTime.seconds(now, in: zone)
             let done = ledger
+            let stages = today < ledger.nights.count ? ledger.nights[today]?.main.flatMap { e in latest.map { Nights.stages($0, of: e) } } : nil
             let board = await Task.detached(priority: .userInitiated) {
-                Board(done, profile: profile, day: today, updatedAt: updated, lang)
+                Board(done, profile: profile, day: today, updatedAt: updated, stages: stages, lang)
             }.value
             self.board = board
             if let data = try? JSONEncoder().encode(board) {

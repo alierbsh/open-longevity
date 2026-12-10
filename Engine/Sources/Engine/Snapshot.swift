@@ -67,6 +67,8 @@ public struct Snapshot: Sendable, Codable {
         public let restingHR: Double?
         public let stripEpisodes: Int?
         public let still: Daytime.StillKind
+        /// The day's still heart rate hour by hour against the usual value (the day's chart).
+        public var hours: Daytime.Hours? = nil
     }
 
     public struct MonitorCard: Sendable, Codable {
@@ -80,6 +82,10 @@ public struct Snapshot: Sendable, Codable {
         public let drift: [Monitor.Vital: Double]
         /// Vitals out of range in their bad direction tonight.
         public let outside: [Monitor.Vital]
+        /// Each vital over the last 14 nights (today last): HRV as ln RMSSD, SpO₂ as a fraction.
+        public var recent: [Monitor.Vital: [Double?]]? = nil
+        /// Each vital's own range today.
+        public var ranges: [Monitor.Vital: ClosedRange<Double>]? = nil
     }
 
     public let day: Int
@@ -97,6 +103,20 @@ extension Daytime {
 }
 
 extension Pipeline {
+    /// Nights shown in the vitals' small charts.
+    public static let vitalNights = 14
+
+    /// Each vital over the nights ending `d`, as the monitor reads them (the daytime value from the day before).
+    func vitalSeries(ending d: Int) -> [Monitor.Vital: [Double?]] {
+        let nights = Array((d - Self.vitalNights + 1)...d)
+        func night(_ f: (Summaries.Night) -> Double?) -> [Double?] {
+            nights.map { $0 >= 0 && $0 < nightTable.count ? nightTable[$0].flatMap(f) : nil }
+        }
+        return [.sleepHR: night { $0.hrTrim }, .hrv: night { $0.lnNorm }, .resp: night { $0.resp },
+                .wtemp: night { $0.wtemp }, .spo2: night { $0.spo2 },
+                .dayRHR: nights.map { $0 >= 1 && $0 - 1 < daytime.dayRHR.count ? daytime.dayRHR[$0 - 1] : nil }]
+    }
+
     public func snapshot(on d: Int, direction: Bool = true) -> Snapshot {
         precondition(recovery.indices.contains(d), "day \(d) is outside the pipeline's days")
         let r = recovery[d], s = sleep[d], l = daytime.load[d], m = monitor[d]
@@ -118,11 +138,12 @@ extension Pipeline {
                         maxHR: daytime.hrMax, maxHRObserved: daytime.hrMaxObserved,
                         recent: (d - 6...d).map { $0 >= 0 ? daytime.load[$0].load : nil }),
             daytime: .init(state: daytime.status[d], restingHR: daytime.dayRHR[d], stripEpisodes: daytime.stripEpisodes[d],
-                           still: daytime.stillKind),
+                           still: daytime.stillKind, hours: Daytime.hours(daytime.parts, day: d)),
             monitor: .init(state: m.status, vitals: m.vitals, out: m.outCount, flag: m.flag,
                            changing: Monitor.Vital.allCases.filter { abs(m.drift[$0] ?? 0) >= Monitor.driftZ },
                            drift: m.drift.filter { abs($0.value) >= Monitor.driftZ },
-                           outside: Monitor.Vital.allCases.filter { m.out[$0] == true }),
+                           outside: Monitor.Vital.allCases.filter { m.out[$0] == true },
+                           recent: vitalSeries(ending: d), ranges: m.range),
             healthspan: healthspan(on: d, direction: direction))
     }
 }
