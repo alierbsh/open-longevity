@@ -1,0 +1,34 @@
+name: App
+
+# Builds the iPhone app and its widget on a Mac runner (no signing): the engine's tests run on Linux,
+# this checks that the Apple-framework layer still compiles.
+on:
+  push:
+    paths: ["OpenLongevity/**", "Engine/Sources/**", "Engine/Package.swift", ".github/workflows/app.yml"]
+  pull_request:
+    paths: ["OpenLongevity/**", "Engine/Sources/**", "Engine/Package.swift", ".github/workflows/app.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: XcodeGen
+        run: brew install xcodegen
+      - name: Generate the project
+        working-directory: OpenLongevity
+        run: |
+          printf 'DEVELOPMENT_TEAM =\n' > Local.xcconfig
+          xcodegen generate
+      - name: Build
+        working-directory: OpenLongevity
+        run: |
+          set -o pipefail
+          xcodebuild -project OpenLongevity.xcodeproj -scheme OpenLongevity -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build
