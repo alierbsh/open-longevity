@@ -160,8 +160,8 @@ struct CoverageGrid: View {
     var body: some View {
         GeometryReader { g in
             let columns = (nights.count + 6) / 7
-            let gap = 3.0
-            let cell = min((g.size.width - gap * Double(columns - 1)) / Double(max(columns, 1)), (g.size.height - gap * 6) / 7)
+            let gap: CGFloat = 3
+            let cell = Self.cell(g.size, columns: columns, gap: gap)
             HStack(alignment: .top, spacing: gap) {
                 ForEach(0..<columns, id: \.self) { c in
                     VStack(spacing: gap) {
@@ -176,6 +176,13 @@ struct CoverageGrid: View {
             }
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// The side of a square that fits the weeks across and the 7 days down.
+    static func cell(_ size: CGSize, columns: Int, gap: CGFloat) -> CGFloat {
+        let across: CGFloat = (size.width - gap * CGFloat(columns - 1)) / CGFloat(max(columns, 1))
+        let down: CGFloat = (size.height - gap * 6) / 7
+        return min(across, down)
     }
 
     static func color(_ n: SettingsPage.Night) -> Color {
