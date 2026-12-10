@@ -14,6 +14,11 @@ iOS 26 or later, iPhone only. Tested with a paid Apple Developer account; the He
 
 - Starts with sample data: 200 days of a synthetic person (`SyntheticHealth`), so the screens can be seen before Health is connected.
 - Settings → Connect Health: asks for read access, then reads up to 400 days of history once (a few minutes), keeps a day ledger on the phone and from then on reads only the days it needs.
-- Health wakes the app when new samples arrive, but only while the phone is unlocked; the morning numbers come with the first unlock. The widget never reads Health: it shows the summary the app wrote last (words and positions, no measured values).
+- Health wakes the app when new samples arrive, but only while the phone is unlocked; the morning numbers come with the first unlock. The widgets show the summary the app wrote last (words, positions and a few scores, no vital values); only the Steps widget reads Health itself, every 15 minutes or so and whenever the app hears of new steps, and keeps its last reading while the phone is locked.
+- The Apple Watch app (`OpenLongevityWatch` scheme) shows what the phone sends after each update; it computes nothing of its own.
 
 Nothing leaves the phone.
+
+## Pictures
+
+The README's pictures come from the **Screenshots** workflow (run it by hand in the Actions tab): it builds for a simulator and launches the app with `-OLScreen <screen>` (`today`, `recovery`, `sleep`, `load`, `daytime`, `vitals`, `trends`, `healthspan`, `calm`), optionally `-OLScroll <points>`, on its sample data. The app icon is drawn by `Icon/make_icon.py`.
