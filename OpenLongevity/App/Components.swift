@@ -141,6 +141,8 @@ struct Screen<Content: View>: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.refresh() }
             .sheet(isPresented: $settings) { SettingsView().environmentObject(model) }
+            // At the stack's root, where it stays put while the cards above it update.
+            .navigationDestination(for: DetailKind.self) { DetailView(kind: $0) }
         }
     }
 

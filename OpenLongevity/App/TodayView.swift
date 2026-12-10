@@ -32,7 +32,6 @@ struct TodayView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .navigationDestination(for: DetailKind.self) { DetailView(kind: $0) }
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
             }
