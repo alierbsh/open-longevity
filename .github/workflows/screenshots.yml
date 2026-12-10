@@ -57,7 +57,8 @@ jobs:
           for lang in en tr; do
             for screen in today recovery sleep load daytime vitals trends healthspan calm; do
               xcrun simctl launch --terminate-running-process "$UDID" $ID -OLScreen $screen -AppleLanguages "($lang)"
-              sleep 14
+              # The sample person's 200 days are worked out at every launch.
+              sleep 45
               xcrun simctl io "$UDID" screenshot "shots/$screen-$lang.png"
             done
           done
@@ -65,7 +66,7 @@ jobs:
           for shot in "sleep 640" "sleep 1180" "recovery 760" "recovery 1240" "load 300" "daytime 0"; do
             set -- $shot
             xcrun simctl launch --terminate-running-process "$UDID" $ID -OLScreen $1 -OLScroll $2 -AppleLanguages "(en)"
-            sleep 16
+            sleep 50
             xcrun simctl io "$UDID" screenshot "shots/$1-$2-en.png"
           done
           # Today opening: the arc draws in and the dot slides to its place.
@@ -74,7 +75,7 @@ jobs:
           REC=$!
           sleep 2
           xcrun simctl launch "$UDID" $ID -OLScreen today -AppleLanguages "(en)"
-          sleep 12
+          sleep 50
           kill -INT $REC
           wait $REC || true
           ls -la shots
