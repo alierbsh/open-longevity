@@ -56,6 +56,10 @@ Tap a card and it grows into its page. Every chart can be read by touch: hold it
 
 ## Made to be read by everyone
 
+<p align="center">
+  <img src="docs/images/more.png" alt="The calm view, Healthspan, the night vitals and Today in Turkish" width="100%">
+</p>
+
 - **VoiceOver** says what every chart shows and reads it in a sentence; series charts play as **Audio Graphs**.
 - **Dynamic Type**: the text follows the phone's text size, and cards reflow at the accessibility sizes.
 - **Calm view** (Settings) keeps the words on Today and the numbers on the pages behind it.
