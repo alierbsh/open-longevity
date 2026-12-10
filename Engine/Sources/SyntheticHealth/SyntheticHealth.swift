@@ -151,7 +151,7 @@ public struct SyntheticHealth: Sendable {
                 let bpm = active ? restHR + 35 + g.normal(0, 8) : restHR + 10 + 3 * Foundation.sin(2 * .pi * (h - 9) / 24) + g.normal(0, 4)
                 hr.append(.init(time: local(t), bpm: bpm, motion: df.contains(.noFlag) ? 0 : (active ? 2 : 1)))
                 if active {
-                    let n = g.uniform(250, 550)
+                    let n = g.uniform(70, 150)
                     daySteps += n
                     if !df.contains(.noSteps) { steps.append(.init(start: local(t - 300), end: local(t), value: n)) }
                 } else {
