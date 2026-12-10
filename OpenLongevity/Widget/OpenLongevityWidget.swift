@@ -7,36 +7,6 @@ import WidgetKit
 /// The widgets never read Health (it cannot be read while the phone is locked): they show the glance the
 /// app wrote after its last update. Layout follows the design's widget page (B_Widgets).
 
-// MARK: - Timeline
-
-struct GlanceEntry: TimelineEntry {
-    let date: Date
-    let glance: Glance?
-}
-
-struct GlanceProvider: TimelineProvider {
-    func placeholder(in context: Context) -> GlanceEntry { GlanceEntry(date: Date(), glance: nil) }
-
-    func getSnapshot(in context: Context, completion: @escaping (GlanceEntry) -> Void) {
-        completion(current())
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<GlanceEntry>) -> Void) {
-        // The app reloads the timelines after each update; this keeps the "this morning / yesterday" words true.
-        completion(Timeline(entries: [current()], policy: .after(Date().addingTimeInterval(60 * 60))))
-    }
-
-    func current() -> GlanceEntry {
-        GlanceEntry(date: Date(), glance: AppGroup.glanceURL.flatMap { GlanceFile.read(from: $0) })
-    }
-}
-
-/// The language the app wrote the glance in; before the first update, the phone's.
-func widgetLanguage(_ glance: Glance?) -> Language {
-    if let lang = glance?.lang { return lang }
-    return Bundle.main.preferredLocalizations.first?.hasPrefix("tr") == true ? .tr : .en
-}
-
 // MARK: - Widgets
 
 @main
@@ -145,77 +115,6 @@ struct WidgetNumber: View {
     }
 }
 
-/// An arc between two points of the −3…3 scale. `sweep` 180 is the semicircle over the top; 270 the
-/// lock-screen gauge open at the bottom.
-struct ScaleArc: Shape {
-    let from: Double, to: Double, sweep: Double
-
-    static func angle(_ x: Double, sweep: Double) -> Double {
-        let share = (min(max(x, -3), 3) + 3) / 6
-        return sweep == 180 ? 180 + share * 180 : -225 + share * 270
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let r = sweep == 180 ? min(rect.width / 2, rect.height) : min(rect.width, rect.height) / 2
-        let c = sweep == 180 ? CGPoint(x: rect.midX, y: rect.maxY) : CGPoint(x: rect.midX, y: rect.midY)
-        var p = Path()
-        p.addArc(center: c, radius: r, startAngle: .degrees(Self.angle(from, sweep: sweep)),
-                 endAngle: .degrees(Self.angle(to, sweep: sweep)), clockwise: false)
-        return p
-    }
-}
-
-/// The recovery semicircle of the design: track, the ±2 band faint, the usual range (±1) bright, the night as a dot.
-struct WidgetArc: View {
-    let position: Double?
-    let width: CGFloat
-    let dot: CGFloat
-
-    var body: some View {
-        GeometryReader { g in
-            let rect = CGRect(origin: .zero, size: g.size).insetBy(dx: width / 2, dy: width / 2)
-            ZStack {
-                ScaleArc(from: -3, to: 3, sweep: 180).path(in: rect)
-                    .stroke(Theme.track, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                ScaleArc(from: -2, to: 2, sweep: 180).path(in: rect)
-                    .stroke(Theme.purple.opacity(0.34), style: StrokeStyle(lineWidth: width))
-                ScaleArc(from: -1, to: 1, sweep: 180).path(in: rect)
-                    .stroke(Theme.purple, style: StrokeStyle(lineWidth: width))
-                    .shadow(color: Theme.purple.opacity(0.8), radius: 6)
-                if let p = position {
-                    let r = min(rect.width / 2, rect.height)
-                    let a = ScaleArc.angle(p, sweep: 180) * .pi / 180
-                    Circle()
-                        .fill(Color.white)
-                        .overlay(Circle().stroke(Theme.card, lineWidth: 2))
-                        .frame(width: dot * 2, height: dot * 2)
-                        .shadow(color: .white.opacity(0.8), radius: 5)
-                        .position(x: rect.midX + r * cos(a), y: rect.maxY + r * sin(a))
-                }
-            }
-        }
-    }
-}
-
-/// Seven days of load as bars, today lighter.
-struct LoadBars: View {
-    let days: [Double?]
-
-    var body: some View {
-        let top = max(days.compactMap { $0 }.max() ?? 1, 1)
-        GeometryReader { g in
-            HStack(alignment: .bottom, spacing: 4) {
-                ForEach(Array(days.enumerated()), id: \.offset) { i, v in
-                    UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 1, bottomTrailingRadius: 1, topTrailingRadius: 3)
-                        .fill(i == days.count - 1 ? Theme.load.opacity(0.45) : Theme.load)
-                        .frame(height: max(g.size.height * 0.06, g.size.height * (v ?? 0) / top))
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
-        }
-    }
-}
-
 // MARK: - Today (recovery)
 
 struct TodayWidgetView: View {
@@ -247,7 +146,7 @@ struct TodayWidgetView: View {
         case .accessoryCircular:
             ZStack {
                 AccessoryWidgetBackground()
-                lockGauge.padding(6)
+                GaugeRing(position: g?.recoveryPosition).padding(6)
                 Image(systemName: "waveform.path.ecg").font(.system(size: 13, weight: .bold))
             }
             .privacySensitive()
@@ -264,25 +163,6 @@ struct TodayWidgetView: View {
             medium
         default:
             small
-        }
-    }
-
-    var lockGauge: some View {
-        GeometryReader { geo in
-            let rect = CGRect(origin: .zero, size: geo.size)
-            let r = min(rect.width, rect.height) / 2
-            ZStack {
-                ScaleArc(from: -3, to: 3, sweep: 270).path(in: rect)
-                    .stroke(Color.white.opacity(0.32), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                ScaleArc(from: -1, to: 1, sweep: 270).path(in: rect)
-                    .stroke(Color.white.opacity(0.95), style: StrokeStyle(lineWidth: 5))
-                if let p = g?.recoveryPosition {
-                    let a = ScaleArc.angle(p, sweep: 270) * .pi / 180
-                    Circle().fill(Color.white).overlay(Circle().stroke(Color.black.opacity(0.55), lineWidth: 1.5))
-                        .frame(width: 9, height: 9)
-                        .position(x: rect.midX + r * cos(a), y: rect.midY + r * sin(a))
-                }
-            }
         }
     }
 

@@ -4,6 +4,7 @@ options:
   developmentLanguage: en
   deploymentTarget:
     iOS: "26.0"
+    watchOS: "10.0"
 # Signing team: copy Local.xcconfig.example to Local.xcconfig and put your team ID in it (not committed).
 configFiles:
   Debug: Local.xcconfig
@@ -49,7 +50,7 @@ targets:
   OpenLongevityWidget:
     type: app-extension
     platform: iOS
-    sources: [Widget, Shared]
+    sources: [Widget, GlanceWidget, Shared]
     dependencies:
       - package: Engine
         products: [Engine, Presentation, Sync]
@@ -68,6 +69,52 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.alierbsh.openlongevity.widget
         TARGETED_DEVICE_FAMILY: "1"
+  # The watch only shows what the phone sends (decision 4). It has its own scheme, not embedded in the
+  # phone's app, so the phone's build needs no registered watch; run it on the watch once Developer Mode is on.
+  OpenLongevityWatch:
+    type: application
+    platform: watchOS
+    sources: [Watch, Shared]
+    dependencies:
+      - target: OpenLongevityWatchWidget
+      - package: Engine
+        products: [Engine, Presentation, Sync]
+    entitlements:
+      path: Watch/OpenLongevityWatch.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.alierbsh.openlongevity]
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Open Longevity
+        CFBundleLocalizations: [en, tr]
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: io.github.alierbsh.openlongevity
+        WKRunsIndependentlyOfCompanionApp: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.alierbsh.openlongevity.watchkitapp
+  OpenLongevityWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources: [WatchWidget, GlanceWidget, Shared]
+    dependencies:
+      - package: Engine
+        products: [Engine, Presentation, Sync]
+    entitlements:
+      path: WatchWidget/OpenLongevityWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.alierbsh.openlongevity]
+    info:
+      path: WatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Open Longevity
+        CFBundleLocalizations: [en, tr]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.alierbsh.openlongevity.watchkitapp.widget
 schemes:
   # Runs the optimised build: the engine reads a year of Health data, which a debug build does slowly.
   OpenLongevity:
@@ -75,6 +122,15 @@ schemes:
       targets:
         OpenLongevity: all
         OpenLongevityWidget: all
+    run:
+      config: Release
+    archive:
+      config: Release
+  OpenLongevityWatch:
+    build:
+      targets:
+        OpenLongevityWatch: all
+        OpenLongevityWatchWidget: all
     run:
       config: Release
     archive:

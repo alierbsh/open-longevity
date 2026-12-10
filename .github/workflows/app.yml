@@ -1,7 +1,7 @@
 name: App
 
-# Builds the iPhone app and its widget on a Mac runner (no signing): the engine's tests run on Linux,
-# this checks that the Apple-framework layer still compiles.
+# Builds the iPhone app with its widget, and the watch app with its complications, on a Mac runner (no
+# signing): the engine's tests run on Linux, this checks that the Apple-framework layer still compiles.
 on:
   push:
     paths: ["OpenLongevity/**", "Engine/Sources/**", "Engine/Package.swift", ".github/workflows/app.yml"]
@@ -32,3 +32,9 @@ jobs:
           set -o pipefail
           xcodebuild -project OpenLongevity.xcodeproj -scheme OpenLongevity -configuration Debug \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Build the watch app
+        working-directory: OpenLongevity
+        run: |
+          set -o pipefail
+          xcodebuild -project OpenLongevity.xcodeproj -scheme OpenLongevityWatch -configuration Debug \
+            -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build

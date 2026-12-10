@@ -214,6 +214,7 @@ final class AppModel: ObservableObject {
             if let url = AppGroup.glanceURL {
                 try? GlanceFile.write(board.glance, to: url)
                 WidgetCenter.shared.reloadAllTimelines()
+                WatchLink.shared.sendLatest()
             }
             lastSync = now
             status = .idle

@@ -36,4 +36,8 @@ OpenLongevity/App/Info.plist
 OpenLongevity/App/OpenLongevity.entitlements
 OpenLongevity/Widget/Info.plist
 OpenLongevity/Widget/OpenLongevityWidget.entitlements
+OpenLongevity/Watch/Info.plist
+OpenLongevity/Watch/OpenLongevityWatch.entitlements
+OpenLongevity/WatchWidget/Info.plist
+OpenLongevity/WatchWidget/OpenLongevityWatchWidget.entitlements
 OpenLongevity/Local.xcconfig

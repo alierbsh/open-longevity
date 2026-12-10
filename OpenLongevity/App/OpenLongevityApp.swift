@@ -6,6 +6,7 @@ struct OpenLongevityApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
+        WatchLink.shared.start()
         BackgroundUpdates.shared.start {
             await AppModel.shared.backgroundSync()
         }
