@@ -17,8 +17,10 @@ public struct Board: Sendable, Codable {
     /// `updatedAt` is the engine-clock time of the update; `shifts` the permutations behind Trends.
     /// `stages` and `night`: last night's sleep stages and heart rate, from the samples the last update read
     /// (the ledger keeps neither).
+    /// `samples`: the samples the update read, for the evening before last night and today's load as it built up.
     public init(_ p: Pipeline, workouts: [RawData.WorkoutRecord], firstDay: Int, day: Int, updatedAt: Int?,
-                stages: [Nights.Span]? = nil, night: Nights.Curve? = nil, shifts: Int = Effects.shifts, _ lang: Language) {
+                stages: [Nights.Span]? = nil, night: Nights.Curve? = nil, samples: RawData? = nil, shifts: Int = Effects.shifts,
+                _ lang: Language) {
         let s = p.snapshot(on: day)
         self.day = day
         let todayStart = firstDay + day * 86_400
@@ -32,7 +34,7 @@ public struct Board: Sendable, Codable {
         glance = Glance(s, updated: updatedAt, age: p.age, lang: lang)
         preparation = Preparation(p, firstDay: firstDay, day: day, historyDays: min(day + 1, LedgerSync.historyDays), lang)
         details = Details(p, snapshot: s, today: today, trends: trends, firstDay: firstDay, day: day, workouts: workouts,
-                          stages: stages, night: night, updatedAt: updatedAt, lang)
+                          stages: stages, night: night, updatedAt: updatedAt, samples: samples, lang)
         settings = SettingsPage(p, firstDay: firstDay, day: day, lang)
     }
 
@@ -70,8 +72,10 @@ public struct History: Sendable {
     }
 
     /// An earlier day's Today and the pages behind its cards. `stages` and `night` come from samples read for that night.
-    public func page(_ day: Int, stages: [Nights.Span]? = nil, night: Nights.Curve? = nil, _ lang: Language) -> DayPage {
-        DayPage(pipeline, workouts: workouts, firstDay: firstDay, day: day, daysAgo: today - day, stages: stages, night: night, lang)
+    public func page(_ day: Int, stages: [Nights.Span]? = nil, night: Nights.Curve? = nil, samples: RawData? = nil,
+                     _ lang: Language) -> DayPage {
+        DayPage(pipeline, workouts: workouts, firstDay: firstDay, day: day, daysAgo: today - day, stages: stages, night: night,
+                samples: samples, lang)
     }
 
     /// The main sleep of a day's night, to read its stages and heart rate.
@@ -87,7 +91,7 @@ public struct DayPage: Sendable {
     public let details: Details
 
     public init(_ p: Pipeline, workouts: [RawData.WorkoutRecord], firstDay: Int, day: Int, daysAgo: Int,
-                stages: [Nights.Span]? = nil, night: Nights.Curve? = nil, _ lang: Language) {
+                stages: [Nights.Span]? = nil, night: Nights.Curve? = nil, samples: RawData? = nil, _ lang: Language) {
         let s = p.snapshot(on: day, direction: false)
         let start = firstDay + day * 86_400
         self.day = day
@@ -95,6 +99,6 @@ public struct DayPage: Sendable {
                       workouts: workouts.filter { $0.end > start && $0.start < start + 86_400 }, stages: stages, daysAgo: daysAgo, lang)
         let trends = TrendsPage([], pipeline: p, day: day, monitor: s.monitor, todayStart: start, lang)
         details = Details(p, snapshot: s, today: today, trends: trends, firstDay: firstDay, day: day, workouts: workouts,
-                          stages: stages, night: night, updatedAt: nil, daysAgo: daysAgo, lang)
+                          stages: stages, night: night, updatedAt: nil, daysAgo: daysAgo, samples: samples, lang)
     }
 }

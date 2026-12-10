@@ -680,6 +680,38 @@ final class DetailsTests: XCTestCase {
         XCTAssertNil(s.tips)
     }
 
+    /// The evening before last night and today's load as it built up, from the day's samples.
+    func testEveningAndBuildUp() throws {
+        let raw = TodayCardsTests.person.raw, p = TodayCardsTests.pipeline
+        let s = p.snapshot(on: 199, direction: false)
+        let start = raw.firstDay + 199 * 86_400
+        let t = Today(s, firstDay: raw.firstDay, updatedAt: start + 16 * 3600, .tr)
+        let trends = TrendsPage([], pipeline: p, day: 199, monitor: s.monitor, todayStart: start, .tr)
+        let d = Details(p, snapshot: s, today: t, trends: trends, firstDay: raw.firstDay, day: 199, workouts: raw.workouts,
+                        stages: nil, night: nil, updatedAt: start + 16 * 3600, samples: raw, .tr)
+        let e = try XCTUnwrap(d.recovery.eveningChart)
+        do {
+            XCTAssertEqual(e.labels.count, 3)
+            XCTAssertEqual(e.tips.count, e.points.count)
+            XCTAssertTrue(e.points.allSatisfy { 0...1 ~= $0[0] && 0...1 ~= $0[1] })
+            XCTAssertTrue(e.sentence.hasPrefix("Uykudan önceki 4 saatte"))
+        }
+        let b = try XCTUnwrap(d.load.buildUp)
+        XCTAssertEqual(b.points.count, 16 * 4 + 1)
+        XCTAssertEqual(b.now ?? 0, 16.0 / 24, accuracy: 1e-9)
+        XCTAssertTrue(zip(b.points, b.points.dropFirst()).allSatisfy { $0[1] <= $1[1] })
+        XCTAssertEqual(b.tips.count, b.points.count)
+        // Over the whole day the running total ends at the day's load.
+        let whole = try XCTUnwrap(Details.buildUp(p, s, raw: raw, todayStart: start, day: 199, until: nil, .tr))
+        XCTAssertNil(whole.now)
+        XCTAssertEqual(whole.tips.last?.components(separatedBy: " · ").last, s.load.today.map { Format.number($0, .tr) })
+        XCTAssertEqual(Format.clockFromTurkish(21 * 3600 + 30 * 60), "21:30’dan")
+        XCTAssertEqual(Format.clockFromTurkish(22 * 3600), "22:00’den")
+        XCTAssertEqual(Format.clockFromTurkish(21 * 3600 + 45 * 60), "21:45’ten")
+        XCTAssertEqual(Format.clockFromTurkish(23 * 3600), "23:00’ten")
+        XCTAssertEqual(Format.clockFromTurkish(19 * 3600 + 40 * 60), "19:40’tan")
+    }
+
     func testTrendTips() throws {
         let m = try XCTUnwrap(TrendsPage.metrics(TodayCardsTests.pipeline, day: 199, .tr).first { $0.kind == .sleepHR })
         let p = try XCTUnwrap(m.days.last)

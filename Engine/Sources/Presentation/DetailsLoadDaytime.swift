@@ -56,6 +56,22 @@ extension Details {
         public let how: String
         /// The week's bars under the finger: "Sal · 183 · antrenman 120".
         public var weekTips: [String]? = nil
+        /// Today's load as it built up (from the day's samples).
+        public var buildUp: LoadBuildUp? = nil
+    }
+
+    /// The day's load as a running total (design B_Load): every 15 minutes, against today's range.
+    public struct LoadBuildUp: Sendable, Codable, Equatable {
+        /// Share of the day (00:00 → 24:00) and the chart's scale (0 bottom … 1 top).
+        public let points: [[Double]]
+        public let bandLow: Double?
+        public let bandHigh: Double?
+        /// The update's place in the day (today only).
+        public let now: Double?
+        public let labels: [String]
+        public let tips: [String]
+        public let title: String
+        public let legend: [String]
     }
 
     static func activityName(_ a: String, _ lang: Language) -> String {

@@ -298,7 +298,13 @@ struct RecoveryDetailView: View {
                           title: d.sleepName, summary: d.sleepSentence)
                     .frame(height: 86)
                     .padding(.top, 10)
-                if let evening = d.evening {
+                if let chart = d.eveningChart {
+                    // Design B_Recovery: the evening before last night against the usual evening.
+                    Text(d.eveningName).scaledFont(15, .bold).foregroundStyle(Theme.label).padding(.top, 12)
+                    Text(chart.sentence).scaledFont(14).foregroundStyle(Theme.soft).padding(.top, 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    EveningChartView(chart: chart, title: d.eveningName).frame(height: 96).padding(.top, 8)
+                } else if let evening = d.evening {
                     Text(d.eveningName).scaledFont(15, .bold).foregroundStyle(Theme.label).padding(.top, 12)
                     Text(evening).scaledFont(14).foregroundStyle(Theme.soft).padding(.top, 2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -394,6 +400,107 @@ struct NightCurveView: View {
         .chartAccessibility(title, curve.summary, points: curve.points.indices.compactMap { i in
             guard let tips = curve.tips, i < tips.count, curve.points[i].count == 2 else { return nil }
             return (tips[i], curve.points[i][1])
+        })
+    }
+}
+
+/// Heart rate at rest through the 4 hours before sleep, over the usual evening's band; sleep starts at the right edge.
+struct EveningChartView: View {
+    let chart: Details.EveningChart
+    var title = ""
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height - 18
+            let y = { (v: Double) in 4 + (1 - v) * (h - 8) }
+            ZStack(alignment: .topLeading) {
+                if let lo = chart.bandLow, let hi = chart.bandHigh {
+                    RoundedRectangle(cornerRadius: 4).fill(Theme.purple.opacity(0.20))
+                        .frame(width: w, height: max(y(lo) - y(hi), 2))
+                        .offset(y: y(hi))
+                }
+                Path { p in
+                    for (i, pt) in chart.points.enumerated() where pt.count == 2 {
+                        let q = CGPoint(x: pt[0] * w, y: y(pt[1]))
+                        if i == 0 { p.move(to: q) } else { p.addLine(to: q) }
+                    }
+                }
+                .stroke(Theme.label, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                ForEach(chart.points.indices, id: \.self) { i in
+                    if chart.points[i].count == 2, let hi = chart.bandHigh, chart.points[i][1] > hi {
+                        Circle().fill(Theme.attention).frame(width: 6, height: 6)
+                            .position(x: chart.points[i][0] * w, y: y(chart.points[i][1]))
+                    }
+                }
+                // Sleep begins at the right edge.
+                Rectangle().fill(Theme.sleep.opacity(0.7)).frame(width: 2, height: h).offset(x: w - 1)
+                if chart.labels.count == 3 {
+                    Text(chart.labels[0]).position(x: 16, y: h + 10)
+                    Text(chart.labels[1]).position(x: w / 2, y: h + 10)
+                    Text(chart.labels[2] + " " + chart.sleep).fixedSize().frame(width: w, alignment: .trailing).offset(y: h + 3)
+                }
+            }
+            .scaledFont(10).monospacedDigit().foregroundStyle(Theme.secondary)
+        }
+        .chartTextLimit()
+        .scrubbing(count: chart.points.count, x: { i, w in chart.points[i].count == 2 ? chart.points[i][0] * w : nil },
+                   tip: { i in i < chart.tips.count ? chart.tips[i] : nil })
+        .chartAccessibility(title, chart.sentence, points: chart.points.indices.compactMap { i in
+            guard i < chart.tips.count, chart.points[i].count == 2 else { return nil }
+            return (chart.tips[i], chart.points[i][1])
+        })
+    }
+}
+
+/// Today's load as a running total from midnight, today's range as a band, the update as a dashed line.
+struct BuildUpChart: View {
+    let chart: Details.LoadBuildUp
+    var title = ""
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height - 18
+            let y = { (v: Double) in 2 + (1 - v) * (h - 4) }
+            let line = chart.points.filter { $0.count == 2 }.map { CGPoint(x: $0[0] * w, y: y($0[1])) }
+            ZStack(alignment: .topLeading) {
+                if let lo = chart.bandLow, let hi = chart.bandHigh {
+                    RoundedRectangle(cornerRadius: 4).fill(Theme.load.opacity(0.18))
+                        .frame(width: w, height: max(y(lo) - y(hi), 2))
+                        .offset(y: y(hi))
+                }
+                if let last = line.last, let first = line.first {
+                    Path { p in
+                        p.move(to: CGPoint(x: first.x, y: h))
+                        p.addLines(line)
+                        p.addLine(to: CGPoint(x: last.x, y: h))
+                        p.closeSubpath()
+                    }
+                    .fill(LinearGradient(colors: [Theme.load.opacity(0.35), Theme.load.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                    Path { p in p.addLines(line) }
+                        .stroke(Theme.load, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    Circle().fill(.white).frame(width: 8, height: 8).shadow(color: Theme.load.opacity(0.9), radius: 5)
+                        .position(last)
+                }
+                if let now = chart.now {
+                    Path { p in
+                        p.move(to: CGPoint(x: now * w, y: 0))
+                        p.addLine(to: CGPoint(x: now * w, y: h))
+                    }
+                    .stroke(Color.white.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                }
+                ForEach(chart.labels.indices, id: \.self) { k in
+                    let x = Double(k) / Double(max(chart.labels.count - 1, 1)) * w
+                    Text(chart.labels[k]).scaledFont(10).monospacedDigit().foregroundStyle(Theme.secondary)
+                        .position(x: min(max(x, 8), w - 8), y: h + 10)
+                }
+            }
+        }
+        .chartTextLimit()
+        .scrubbing(count: chart.points.count, x: { i, w in chart.points[i].count == 2 ? chart.points[i][0] * w : nil },
+                   tip: { i in i < chart.tips.count ? chart.tips[i] : nil })
+        .chartAccessibility(title, chart.tips.last, points: chart.points.indices.compactMap { i in
+            guard i < chart.tips.count, chart.points[i].count == 2, i % 4 == 0 else { return nil }
+            return (chart.tips[i], chart.points[i][1])
         })
     }
 }
@@ -921,7 +1028,20 @@ struct LoadDetailView: View {
                     }
                 }
                 .padding(.top, 4)
-                ScaleBar(value: d.todayScale, band: d.todayBand, color: Theme.load).padding(.top, 8)
+                if let b = d.buildUp {
+                    // Design B_Load: how today's load built up, against today's range.
+                    HStack {
+                        Text(b.title).scaledFont(13, .semibold).foregroundStyle(Theme.soft)
+                        Spacer()
+                        if b.legend.count == 2 {
+                            Legend(items: [(Theme.load, b.legend[0]), (Theme.load.opacity(0.25), b.legend[1])])
+                        }
+                    }
+                    .padding(.top, 10)
+                    BuildUpChart(chart: b, title: b.title).frame(height: 110).padding(.top, 8)
+                } else {
+                    ScaleBar(value: d.todayScale, band: d.todayBand, color: Theme.load).padding(.top, 8)
+                }
                 Note(text: d.todayNote).padding(.top, 8)
             }
             DesignCard {

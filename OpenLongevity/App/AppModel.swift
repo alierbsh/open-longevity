@@ -91,7 +91,7 @@ final class AppModel: ObservableObject {
             // Then with the night's stages and heart rate, from samples read for that night alone.
             guard let e = h.night(of: d), let raw = await nightSamples(d, history: h) else { return }
             let full = await Task.detached(priority: .userInitiated) {
-                h.page(d, stages: Nights.stages(raw, of: e), night: Nights.curve(raw, of: e), lang)
+                h.page(d, stages: Nights.stages(raw, of: e), night: Nights.curve(raw, of: e), samples: raw, lang)
             }.value
             guard !Task.isCancelled, history?.today == h.today else { return }
             pages[d] = full
@@ -216,7 +216,7 @@ final class AppModel: ObservableObject {
             let history = History(ledger, profile: Profile(age: 30, female: false), today: days - 1)
             let board = Board(history.pipeline, workouts: ledger.workouts, firstDay: ledger.firstDay, day: days - 1,
                               updatedAt: LocalTime.seconds(now), stages: main.map { Nights.stages(raw, of: $0) },
-                              night: main.flatMap { Nights.curve(raw, of: $0) }, lang)
+                              night: main.flatMap { Nights.curve(raw, of: $0) }, samples: raw, lang)
             return (board, history, raw)
         }.value
         profile = Profile(age: 30, female: false)
@@ -295,10 +295,11 @@ final class AppModel: ObservableObject {
             let main = today < ledger.nights.count ? ledger.nights[today]?.main : nil
             let stages = main.flatMap { e in latest.map { Nights.stages($0, of: e) } }
             let night = main.flatMap { e in latest.flatMap { Nights.curve($0, of: e) } }
+            let samples = latest
             let (board, history) = await Task.detached(priority: .userInitiated) { () -> (Board, History) in
                 let history = History(done, profile: profile, today: today)
                 let board = Board(history.pipeline, workouts: done.workouts, firstDay: done.firstDay, day: today, updatedAt: updated,
-                                  stages: stages, night: night, lang)
+                                  stages: stages, night: night, samples: samples, lang)
                 return (board, history)
             }.value
             self.board = board

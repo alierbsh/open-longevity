@@ -184,3 +184,46 @@ public enum Load {
         }
     }
 }
+
+extension Load {
+    /// A day's load as it built up (design B_Load, "Gün içinde nasıl birikti"): the running total at each heart-rate
+    /// sample outside workouts, each workout added at its end. The same sums as `parts`, so the last value is the
+    /// day's load so far.
+    public static func buildUp(dayStart: Int, heartRate: [HeartRate], workouts: [Workout], anchor rest: Double, hrMax: Double,
+                               female: Bool = false) -> [(time: Int, load: Double)] {
+        let end = dayStart + 86_400
+        guard hrMax > rest else { return [] }
+        let times = heartRate.map(\.time)
+        func lowerBound(_ t: Int, inclusive: Bool) -> Int {
+            var lo = 0, hi = times.count
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if inclusive ? times[mid] < t : times[mid] <= t { lo = mid + 1 } else { hi = mid }
+            }
+            return lo
+        }
+        var inWorkout = [Bool](repeating: false, count: heartRate.count)
+        for w in workouts {
+            let a = lowerBound(w.start, inclusive: true), b = lowerBound(w.end, inclusive: false)
+            if b > a { for i in a..<b { inWorkout[i] = true } }
+        }
+        var steps: [(time: Int, load: Double)] = []
+        for w in workouts where w.start >= dayStart && w.start < end {
+            guard let avg = w.hrAvg, w.minutes.isFinite else { continue }
+            let x = min(max((avg - rest) / (hrMax - rest), 0), 1)
+            steps.append((w.end, w.minutes * banister(x, female: female)))
+        }
+        for (i, s) in heartRate.enumerated() where s.time >= dayStart && s.time < end {
+            let x = (s.bpm - rest) / (hrMax - rest)
+            guard !inWorkout[i], x >= floor else { continue }
+            let gap = i + 1 < heartRate.count ? heartRate[i + 1].time - s.time : lastSampleSeconds
+            steps.append((s.time, Double(min(gap, maxGapSeconds)) / 60 * banister(x, female: female)))
+        }
+        steps.sort { $0.time < $1.time }
+        var total = 0.0
+        return steps.map { step in
+            total += step.load
+            return (step.time, total)
+        }
+    }
+}

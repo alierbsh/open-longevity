@@ -134,6 +134,21 @@ public enum Format {
         "\(longDate(t, lang)) · \(clock(t))"
     }
 
+    /// "21:30’dan", "22:00’den", "21:45’ten": a clock time with the Turkish ablative, by how its last number is read
+    /// (the minutes, or the hour on the hour).
+    public static func clockFromTurkish(_ t: Int) -> String {
+        let c = clock(t)
+        let parts = c.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2 else { return c }
+        let n = parts[1] == 0 ? parts[0] : parts[1]
+        let ones = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
+        let tens = ["", "on", "yirmi", "otuz", "kırk", "elli"]
+        let word = n % 10 == 0 && n > 0 ? tens[min(n / 10, 5)] : ones[n % 10]
+        let back = word.last { "aeıioöuü".contains($0) }.map { "aıou".contains($0) } ?? true
+        let hard = word.last.map { "çfhkpsşt".contains($0) } ?? false
+        return c + "’" + (hard ? "t" : "d") + (back ? "an" : "en")
+    }
+
     /// Turkish possessive after a number: 4’ü, 6’sı, 180’i (vowel harmony of the number's last word).
     public static func trPossessive(_ n: Int) -> String {
         let ones = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]

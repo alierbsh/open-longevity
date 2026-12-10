@@ -90,6 +90,20 @@ public struct Details: Sendable, Codable {
         public var tips: [String]? = nil
     }
 
+    /// Heart rate at rest in the 4 hours before sleep (design B_Recovery): 15-minute medians against the usual
+    /// evening, from the night's samples.
+    public struct EveningChart: Sendable, Codable, Equatable {
+        /// Share of the 4 hours and the chart's scale (0 bottom … 1 top).
+        public let points: [[Double]]
+        public let bandLow: Double?
+        public let bandHigh: Double?
+        /// The start, the middle and the onset of the 4 hours, and the word at the onset ("uyku").
+        public let labels: [String]
+        public let sleep: String
+        public let tips: [String]
+        public let sentence: String
+    }
+
     public struct RecoveryDetail: Sendable, Codable {
         public let date: String
         public let subtitle: String
@@ -129,6 +143,7 @@ public struct Details: Sendable, Codable {
         public var monthSummary: String? = nil
         /// Calibrating: nights done of the 14 the range needs (the progress dots).
         public var progress: Int? = nil
+        public var eveningChart: EveningChart? = nil
     }
 
     // MARK: Sleep
@@ -244,17 +259,24 @@ public struct Details: Sendable, Codable {
     public let load: LoadDetail
     public let daytime: DaytimeDetail
 
-    /// `daysAgo`: an earlier day opened from the day pill ("O sabah" instead of "Bu sabah").
+    /// `daysAgo`: an earlier day opened from the day pill ("O sabah" instead of "Bu sabah"). `samples`: the samples
+    /// read around this day, for the evening before the night and the day's load as it built up.
     public init(_ p: Pipeline, snapshot s: Snapshot, today: Today, trends: TrendsPage, firstDay: Int, day d: Int,
                 workouts: [RawData.WorkoutRecord], stages: [Nights.Span]?, night: Nights.Curve?, updatedAt: Int?,
-                daysAgo: Int = 0, _ lang: Language) {
+                daysAgo: Int = 0, samples: RawData? = nil, _ lang: Language) {
         let todayStart = firstDay + d * 86_400
         let past = daysAgo > 0
-        recovery = Self.recovery(p, s, today: today, trends: trends, todayStart: todayStart, day: d, stages: stages, night: night,
-                                 past: past, lang)
+        var recovery = Self.recovery(p, s, today: today, trends: trends, todayStart: todayStart, day: d, stages: stages, night: night,
+                                     past: past, lang)
+        if let samples { recovery.eveningChart = Self.evening(p, s, raw: samples, day: d, lang) }
+        self.recovery = recovery
         sleep = Self.sleep(p, s, today: today, todayStart: todayStart, day: d, stages: stages, lang)
         vitals = Self.vitals(p, s, todayStart: todayStart, day: d, lang)
-        load = Self.load(p, s, today: today, todayStart: todayStart, day: d, workouts: workouts, past: past, lang)
+        var load = Self.load(p, s, today: today, todayStart: todayStart, day: d, workouts: workouts, past: past, lang)
+        if let samples {
+            load.buildUp = Self.buildUp(p, s, raw: samples, todayStart: todayStart, day: d, until: past ? nil : updatedAt, lang)
+        }
+        self.load = load
         daytime = Self.daytime(p, s, today: today, todayStart: todayStart, day: d, updatedAt: updatedAt, past: past, lang)
     }
 
@@ -395,6 +417,77 @@ public struct Details: Sendable, Codable {
             how: tr ? "Dört gece değeri, senin son 28 gecene göre. Yaşa ya da nüfus ortalamasına göre değil."
                     : "Four overnight values, compared with your last 28 nights. Not with your age or a population average.",
             sleepTips: sleepTips, monthSummary: monthSummary, progress: t.recovery.progress)
+    }
+
+    /// The evening before last night: still heart rate against the usual evening (the 28 evenings before).
+    static func evening(_ p: Pipeline, _ s: Snapshot, raw: RawData, day d: Int, _ lang: Language) -> EveningChart? {
+        let tr = lang == .tr
+        guard d >= 0, d < p.nights.main.count, let e = p.nights.main[d], let ev = Nights.evening(raw, of: e) else { return nil }
+        let base = Baseline.rolling(p.daytime.parts.map { $0?.evening }, spec: .init(window: 28))
+        var band: (Double, Double)?
+        if d < base.count, base[d].state != .noBaseline, let c = base[d].center, let sp = base[d].spread {
+            band = (c - sp, c + sp)
+        }
+        let values = ev.points.map(\.bpm) + (band.map { [$0.0, $0.1] } ?? [])
+        let lo = (values.min() ?? 50) - 2, hi = (values.max() ?? 80) + 2
+        let from = e.onset - Daytime.eveningSeconds
+        func y(_ v: Double) -> Double { (v - lo) / max(hi - lo, 1) }
+        let above = s.recovery.eveningContext == true
+        var sentence: String
+        if above {
+            sentence = tr ? "Uykudan önceki 4 saatte, dururken alışılmışın üstündeydi" : "In the 4 hours before sleep your heart rate at rest was above usual"
+            // When it came back into the usual range and stayed there.
+            if let b = band, let last = ev.points.lastIndex(where: { $0.bpm > b.1 }), last < ev.points.count - 1 {
+                let t = ev.points[last + 1].time - 450
+                sentence += tr ? "; \(Format.clockFromTurkish(t)) sonra indi" : "; it came down after \(Format.clock(t))"
+            }
+            sentence += "."
+        } else if band != nil {
+            sentence = tr ? "Uykudan önceki 4 saatte, dururken alışılmış aralığındaydı." : "In the 4 hours before sleep your heart rate at rest was in its usual range."
+        } else {
+            sentence = tr ? "Uykudan önceki 4 saatte dururken nabız. Alışılmış akşamın 5 akşamdan sonra çizilir."
+                          : "Heart rate at rest in the 4 hours before sleep. Your usual evening is drawn after 5 evenings."
+        }
+        return EveningChart(points: ev.points.map { [Double($0.time - from) / Double(Daytime.eveningSeconds), y($0.bpm)] },
+                            bandLow: band.map { y($0.0) }, bandHigh: band.map { y($0.1) },
+                            labels: [Format.clock(from), Format.clock(from + Daytime.eveningSeconds / 2), Format.clock(e.onset)],
+                            sleep: tr ? "uyku" : "sleep",
+                            tips: ev.points.map { Format.clock($0.time) + " · " + Format.number($0.bpm, lang) + " " + Words.bpm(lang) },
+                            sentence: sentence)
+    }
+
+    /// The day's load as it built up, every 15 minutes up to the update (an earlier day: the whole day).
+    static func buildUp(_ p: Pipeline, _ s: Snapshot, raw: RawData, todayStart: Int, day d: Int, until: Int?,
+                        _ lang: Language) -> LoadBuildUp? {
+        let tr = lang == .tr
+        guard d >= 0, d < p.daytime.anchor.count, let rest = p.daytime.anchor[d] else { return nil }
+        let steps = Load.buildUp(dayStart: todayStart, heartRate: raw.heartRate.map { Load.HeartRate(time: $0.time, bpm: $0.bpm) },
+                                 workouts: raw.workouts.map {
+                                     Load.Workout(start: $0.start, end: $0.end, minutes: $0.minutes ?? .nan, hrAvg: $0.hrAvg, hrMax: $0.hrMax)
+                                 },
+                                 anchor: rest, hrMax: p.daytime.hrMax, female: p.female)
+        // Only when the samples cover the day: some heart rate from its first hours.
+        guard raw.heartRate.contains(where: { $0.time >= todayStart && $0.time < todayStart + 6 * 3600 }) else { return nil }
+        let end = min(until ?? todayStart + 86_400, todayStart + 86_400)
+        guard end > todayStart else { return nil }
+        var marks: [(time: Int, load: Double)] = []
+        var k = 0, total = 0.0
+        for t in stride(from: todayStart, through: end, by: 900) {
+            while k < steps.count && steps[k].time <= t {
+                total = steps[k].load
+                k += 1
+            }
+            marks.append((t, total))
+        }
+        let l = s.load
+        let top = max((l.todayHigh ?? 0) * 1.15, total * 1.1, 1)
+        return LoadBuildUp(points: marks.map { [Double($0.time - todayStart) / 86_400, $0.load / top] },
+                           bandLow: l.todayLow.map { $0 / top }, bandHigh: l.todayHigh.map { $0 / top },
+                           now: until == nil ? nil : Double(end - todayStart) / 86_400,
+                           labels: ["00", "06", "12", "18", "24"],
+                           tips: marks.map { Format.clock($0.time) + " · " + Format.number($0.load, lang) },
+                           title: tr ? "Gün içinde nasıl birikti" : "How it built up through the day",
+                           legend: [tr ? "birikmiş yük" : "load so far", tr ? "bugünün aralığı" : "today's range"])
     }
 
     // MARK: - Sleep

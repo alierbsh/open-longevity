@@ -201,3 +201,30 @@ extension Nights {
                      lowestAt: e.onset + Int(low.minute * 60))
     }
 }
+
+extension Nights {
+    /// Heart rate at rest in the 4 hours before a night's onset (design B_Recovery, "Akşam nabzı"): medians of the
+    /// still samples every 15 minutes, the same samples the evening context reads.
+    public struct Evening: Sendable, Codable, Equatable {
+        public struct Point: Sendable, Codable, Equatable {
+            /// Wall-clock seconds of the middle of the 15 minutes.
+            public let time: Int
+            public let bpm: Double
+        }
+
+        public let onset: Int
+        public let points: [Point]
+    }
+
+    public static func evening(_ raw: RawData, of e: Episode, minutes step: Int = 15) -> Evening? {
+        let from = e.onset - Daytime.eveningSeconds
+        let still = raw.heartRate.filter { $0.time >= from && $0.time < e.onset && $0.motion == 1 }
+        guard still.count >= Daytime.eveningMin else { return nil }
+        var bins: [Int: [Double]] = [:]
+        for s in still { bins[(s.time - from) / (step * 60), default: []].append(s.bpm) }
+        let points = bins.keys.sorted().compactMap { k -> Evening.Point? in
+            Stats.median(bins[k]!).map { Evening.Point(time: from + k * step * 60 + step * 30, bpm: $0) }
+        }
+        return points.count >= 2 ? Evening(onset: e.onset, points: points) : nil
+    }
+}
