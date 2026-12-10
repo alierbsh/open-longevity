@@ -61,6 +61,19 @@ public struct HealthspanPage: Sendable, Codable {
     public let direction: String?
     /// Whether the direction runs in the person's favor (for its color); nil without a direction.
     public let directionFavorable: Bool?
+
+    /// The estimate week by week over the last six months, in years in favor, with its range.
+    public struct TrendPoint: Sendable, Codable, Equatable {
+        public let daysAgo: Int
+        public let favor: Double
+        public let low: Double
+        public let high: Double
+    }
+
+    /// Oldest first; set by the board (it needs the whole pipeline).
+    public var trend: [TrendPoint]? = nil
+    /// Month names under the chart: its first week, its middle, this week.
+    public var trendLabels: [String]? = nil
     public let directionDetail: String?
     public let changesTitle: String
     public let changes: [ChangeCard]
@@ -273,5 +286,26 @@ public struct HealthspanPage: Sendable, Codable {
         }
         return ChangeCard(change: s.change, value: approx(s.years, lang), label: tr ? "yıl lehine" : "years in your favor",
                           title: title, detail: detail)
+    }
+}
+
+extension HealthspanPage {
+    /// Weeks shown in the direction chart.
+    public static let trendWeeks = 26
+
+    /// The direction chart from the pipeline: one reading a week ending `day` (`todayStart`: its midnight).
+    public mutating func addTrend(_ p: Pipeline, day: Int, todayStart: Int, _ lang: Language) {
+        let points = stride(from: Self.trendWeeks - 1, through: 0, by: -1).compactMap { k -> TrendPoint? in
+            let d = day - 7 * k
+            guard d >= 0 else { return nil }
+            let a = p.healthspan(on: d, direction: false).assessment
+            guard let v = a.value, let lo = a.low, let hi = a.high else { return nil }
+            return TrendPoint(daysAgo: 7 * k, favor: -v, low: -hi, high: -lo)
+        }
+        trend = points
+        if let first = points.first {
+            let month = { (ago: Int) in Format.monthsShort[lang]![Format.Day(todayStart - ago * 86_400).month - 1] }
+            trendLabels = [month(first.daysAgo), month(first.daysAgo / 2), month(0)]
+        }
     }
 }

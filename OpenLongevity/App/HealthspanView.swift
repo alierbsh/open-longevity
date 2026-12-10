@@ -17,7 +17,7 @@ struct HealthspanView: View {
                 }
                 if let direction = page.direction {
                     Caption(text: page.directionTitle).padding(.top, 6)
-                    Card {
+                    DesignCard(padding: EdgeInsets(top: 14, leading: 12, bottom: 12, trailing: 12)) {
                         HStack(spacing: 8) {
                             let favorable = page.directionFavorable ?? true
                             let tint = favorable ? Theme.purple : Theme.attention
@@ -31,6 +31,10 @@ struct HealthspanView: View {
                             if let detail = page.directionDetail {
                                 Text(detail).font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
                             }
+                        }
+                        .padding(.horizontal, 2)
+                        if let trend = page.trend, trend.count >= 2 {
+                            DirectionChart(points: trend, labels: page.trendLabels ?? []).frame(height: 150).padding(.top, 10)
                         }
                     }
                 }
@@ -182,5 +186,52 @@ private struct ChangeCardView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)))
         }
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.line, lineWidth: 1))
+    }
+}
+
+/// The estimate over six months, in years in favor (up), with its range as a ribbon and the zero line.
+struct DirectionChart: View {
+    let points: [HealthspanPage.TrendPoint]
+    let labels: [String]
+
+    var body: some View {
+        GeometryReader { g in
+            let x0 = 24.0, w = g.size.width, plot = g.size.height - 18
+            let values = points.flatMap { [$0.low, $0.high] } + [0]
+            let lo = (values.min() ?? -1) - 0.3, hi = (values.max() ?? 1) + 0.3
+            let span = Double(points.last!.daysAgo - points.first!.daysAgo)
+            let x = { (p: HealthspanPage.TrendPoint) in x0 + Double(points.first!.daysAgo - p.daysAgo) / max(span, 1) * (w - x0) }
+            let y = { (v: Double) in 6 + (hi - v) / (hi - lo) * (plot - 12) }
+            let mark = (hi - lo) > 3 ? 2.0 : 1.0
+            ZStack(alignment: .topLeading) {
+                Path { p in
+                    p.move(to: CGPoint(x: x0, y: y(0)))
+                    p.addLine(to: CGPoint(x: w, y: y(0)))
+                }
+                .stroke(Color.white.opacity(0.25), lineWidth: 1)
+                Path { p in
+                    p.addLines(points.map { CGPoint(x: x($0), y: y($0.high)) } + points.reversed().map { CGPoint(x: x($0), y: y($0.low)) })
+                    p.closeSubpath()
+                }
+                .fill(Theme.purple.opacity(0.22))
+                Path { p in p.addLines(points.map { CGPoint(x: x($0), y: y($0.favor)) }) }
+                    .stroke(Theme.purpleLight, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    .shadow(color: Theme.purple.opacity(0.9), radius: 6)
+                if let last = points.last {
+                    Circle().fill(.white).frame(width: 11, height: 11).shadow(color: .white.opacity(0.8), radius: 6)
+                        .position(x: x(last), y: y(last.favor))
+                }
+                Text("0").position(x: 8, y: y(0))
+                if mark < hi { Text(String(Int(mark))).position(x: 8, y: y(mark)) }
+                if labels.count == 3 {
+                    Text(labels[0]).position(x: x0 + 10, y: plot + 10)
+                    Text(labels[1]).position(x: (x0 + w) / 2, y: plot + 10)
+                    Text(labels[2]).position(x: w - 10, y: plot + 10)
+                }
+            }
+            .font(.system(size: 10))
+            .foregroundStyle(Theme.secondary)
+        }
+        .accessibilityHidden(true)
     }
 }

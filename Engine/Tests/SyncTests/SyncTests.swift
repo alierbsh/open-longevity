@@ -90,6 +90,14 @@ final class SyncTests: XCTestCase {
                 XCTFail("no axis")
             }
             XCTAssertNotNil(board.glance.sleepOnset)
+            // Healthspan's direction chart: a reading a week, oldest first, with its months.
+            let trend = try XCTUnwrap(board.healthspan.trend)
+            XCTAssertGreaterThan(trend.count, 5)
+            XCTAssertEqual(trend.last?.daysAgo, 0)
+            XCTAssertEqual(board.healthspan.trendLabels?.count, 3)
+            XCTAssertTrue(trend.allSatisfy { $0.low <= $0.favor && $0.favor <= $0.high })
+            // The first run's last page.
+            XCTAssertEqual(board.preparation?.rows.count, 5)
             let copy = try JSONDecoder().decode(Board.self, from: JSONEncoder().encode(board))
             XCTAssertEqual(copy.today.sentence, board.today.sentence)
             XCTAssertEqual(copy.glance, board.glance)

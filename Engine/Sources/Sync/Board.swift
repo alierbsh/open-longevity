@@ -20,7 +20,9 @@ public struct Board: Sendable, Codable {
         let todayStart = firstDay + day * 86_400
         today = Today(s, firstDay: firstDay, updatedAt: updatedAt,
                       workouts: workouts.filter { $0.end > todayStart && $0.start < todayStart + 86_400 }, stages: stages, lang)
-        healthspan = HealthspanPage(s.healthspan, age: p.age, female: p.female, lang)
+        var page = HealthspanPage(s.healthspan, age: p.age, female: p.female, lang)
+        page.addTrend(p, day: day, todayStart: todayStart, lang)
+        healthspan = page
         trends = TrendsPage(Effects.compute(Effects.Inputs(p, workouts: workouts, firstDay: firstDay), end: day, shifts: shifts),
                             pipeline: p, day: day, monitor: s.monitor, todayStart: todayStart, lang)
         glance = Glance(s, updated: updatedAt, age: p.age, lang: lang)
