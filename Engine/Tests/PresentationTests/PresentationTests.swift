@@ -498,3 +498,35 @@ final class TodayCardsTests: XCTestCase {
         XCTAssertTrue(t.day.note.hasPrefix("Each hour's usual range is drawn after"))
     }
 }
+
+/// The design's Trends screen: metric charts, what changed, effect bars.
+final class TrendsChartsTests: XCTestCase {
+    func testMetricsOverAYear() throws {
+        let p = TodayCardsTests.pipeline
+        let page = TrendsPage(Effects.compute(Effects.Inputs(p, workouts: TodayCardsTests.person.raw.workouts,
+                                                             firstDay: TodayCardsTests.person.raw.firstDay), end: 199, shifts: 50),
+                              pipeline: p, day: 199, monitor: p.snapshot(on: 199, direction: false).monitor, .tr)
+        XCTAssertEqual(page.metrics.map(\.kind), TrendsPage.MetricKind.allCases)
+        XCTAssertTrue(page.metrics.allSatisfy { $0.days.count == 200 })
+        let hrv = page.metrics[0]
+        XCTAssertEqual(hrv.caption, "HRV · 7 günlük ortalama")
+        XCTAssertNotNil(hrv.days.last?.mean)
+        XCTAssertNotNil(hrv.days.last?.low)
+        let s = hrv.summary(days: 90, .tr)
+        XCTAssertNotNil(s.value)
+        XCTAssertTrue(s.change?.hasSuffix(" ms · 90 gün") == true)
+        XCTAssertEqual(page.periods.map(\.label), ["1A", "3A", "6A", "1Y"])
+        XCTAssertFalse(page.effects.isEmpty)
+        XCTAssertTrue(page.effects.allSatisfy { $0.low <= $0.estimate && $0.estimate <= $0.high && (-1...1).contains($0.estimate) })
+        XCTAssertEqual(page.title, "Eğilimler")
+    }
+
+    func testWhatChanged() {
+        let m = TodayTests.mockup().monitor
+        let tr = TrendsPage.changes(m, .tr), en = TrendsPage.changes(m, .en)
+        XCTAssertEqual(tr.map(\.title), ["Solunum yukarı kayıyor"])
+        XCTAssertEqual(tr.first?.detail, "Son 28 gece, önceki 90 geceden 1,2 yayılım yüksek; alışılmış aralık içinde.")
+        XCTAssertEqual(en.first?.detail, "The last 28 nights are 1.2 spreads higher than the 90 before; within the usual range.")
+        XCTAssertEqual(tr.first?.favorable, false)
+    }
+}

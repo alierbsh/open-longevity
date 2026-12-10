@@ -21,7 +21,8 @@ public struct Board: Sendable, Codable {
         today = Today(s, firstDay: firstDay, updatedAt: updatedAt,
                       workouts: workouts.filter { $0.end > todayStart && $0.start < todayStart + 86_400 }, stages: stages, lang)
         healthspan = HealthspanPage(s.healthspan, age: p.age, female: p.female, lang)
-        trends = TrendsPage(Effects.compute(Effects.Inputs(p, workouts: workouts, firstDay: firstDay), end: day, shifts: shifts), lang)
+        trends = TrendsPage(Effects.compute(Effects.Inputs(p, workouts: workouts, firstDay: firstDay), end: day, shifts: shifts),
+                            pipeline: p, day: day, monitor: s.monitor, todayStart: todayStart, lang)
         glance = Glance(s, updated: updatedAt, age: p.age, lang: lang)
         preparation = Preparation(p, firstDay: firstDay, day: day, historyDays: min(day + 1, LedgerSync.historyDays), lang)
     }

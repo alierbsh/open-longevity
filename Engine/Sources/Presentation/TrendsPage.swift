@@ -15,10 +15,42 @@ public struct TrendsPage: Sendable, Codable {
     public let habits: [Habit]
     /// Shown under the findings.
     public let note: String
+    // The design's screen.
+    public let title: String
+    public let metrics: [Metric]
+    public let periods: [Period]
+    public let chartNote: String
+    public let changesTitle: String
+    public let changes: [Change]
+    public let noChange: String
+    public let effectsTitle: String
+    public let worse: String
+    public let better: String
+    public let effects: [EffectRow]
+    public let effectsNote: String
+    /// Today's midnight (wall-clock seconds), for the charts' dates.
+    public let todayStart: Int?
 
-    public init(_ results: [Effects.Result], _ lang: Language) {
+    /// `pipeline` and `day` add the metric charts; `monitor` (today's) what changed in the last four weeks.
+    public init(_ results: [Effects.Result], pipeline: Pipeline? = nil, day: Int? = nil, monitor: Snapshot.MonitorCard? = nil,
+                todayStart: Int? = nil, _ lang: Language) {
         let tr = lang == .tr
+        self.todayStart = todayStart
         note = tr ? "Bu bir birliktelik; neden olduğunu göstermez." : "This is an association; it doesn't show cause."
+        title = tr ? "Eğilimler" : "Trends"
+        if let pipeline, let day { metrics = Self.metrics(pipeline, day: day, lang) } else { metrics = [] }
+        periods = Self.periods(lang)
+        chartNote = tr ? "Noktalar gece değerleri, parlak çizgi 7 günlük ortalama, bant alışılmış aralık. Boşluklar: saat takılmamış."
+                       : "Dots are the nightly values, the bright line the 7-day average, the band the usual range. Gaps: the watch wasn't worn."
+        changesTitle = tr ? "Ne değişti · son 4 hafta" : "What changed · last 4 weeks"
+        changes = monitor.map { Self.changes($0, lang) } ?? []
+        noChange = tr ? "Son 4 haftada belirgin bir kayma yok." : "No clear drift in the last 4 weeks."
+        effectsTitle = tr ? "Birlikte görülenler" : "Seen together"
+        worse = tr ? "daha kötü" : "worse"
+        better = tr ? "daha iyi" : "better"
+        effects = Self.effects(results, lang)
+        effectsNote = tr ? "Birliktelik, neden değil. Gri olanlar henüz belli değil: aralık sıfırı kesiyor ya da gece sayısı yetmiyor."
+                         : "Association, not cause. Grey ones aren't clear yet: the band crosses zero or there aren't enough nights."
         habits = Effects.Habit.allCases.map { h in
             let rows = results.filter { $0.habit == h }
             let found = rows.filter(\.shown).map { Self.sentence($0, lang) }
@@ -90,5 +122,12 @@ public struct TrendsPage: Sendable, Codable {
         }()
         return lead(r.habit, lang) + (tr ? " \(subjectTR) alışılmışının \(size) \(up ? "üstünde" : "altında")"
                                          : " \(subjectEN) \(size) \(up ? "above" : "below") usual") + nights
+    }
+}
+
+extension TrendsPage {
+    /// "8 Eyl" / "Sep 8": the date `daysAgo` days before today.
+    public func date(daysAgo: Int, _ lang: Language) -> String? {
+        todayStart.map { Format.dayMonth($0 - daysAgo * 86_400, lang) }
     }
 }
