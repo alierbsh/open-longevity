@@ -19,6 +19,7 @@ Times are local wall-clock seconds (as if local time were UTC); day 0 starts at 
 | File | What it does |
 |---|---|
 | `Raw.swift` | The input streams (`RawData`). |
+| `BeatSeries.swift` | RMSSD from a beat-to-beat series as HealthKit hands it over (beat times and gap flags), with the reference's rule; one HRV window for the engine. |
 | `Nights.swift` | Sleep episodes per source, the label boundary, the main sleep of each day, the choice between sources. |
 | `Summaries.swift` | Per night: sleeping heart rate, HRV moved to the night's own heart rate, vitals. Per waking day: still heart rate. |
 | `Baseline.swift` | The personal range: rolling center and spread with data states (no baseline, calibrating, ready). |
