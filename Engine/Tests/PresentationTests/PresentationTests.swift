@@ -150,6 +150,25 @@ final class TodayTests: XCTestCase {
         XCTAssertEqual(g.line(.en), "Recovery usual · Sleep short")
         XCTAssertEqual(try JSONDecoder().decode(Glance.self, from: JSONEncoder().encode(g)), g)
         XCTAssertEqual(Glance(Self.mockup(recovery: .calibrating, rangeNights: 3)).line(.en), "Recovery calibrating · Sleep short")
+        // What the widgets write.
+        XCTAssertEqual(g.word(.tr), "Alışılmış")
+        XCTAssertEqual(g.sleepText, "7:05")
+        XCTAssertEqual(g.sleepDetail(.tr), "tipik 7:20 · kısa")
+        XCTAssertEqual(g.sleepDetail(.en), "typical 7:20 · short")
+        XCTAssertEqual(g.loadText(.en), "265")
+        XCTAssertEqual(g.loadDetail(.tr), "alışılmış hafta")
+        XCTAssertEqual(g.loadDetail(.en), "usual week")
+        XCTAssertEqual(g.scoresLine(.tr), "Uyku 7:05 · Yük 265")
+        XCTAssertEqual(g.scoresLine(.en), "Sleep 7:05 · Load 265")
+        XCTAssertEqual(g.updatedText(now: 10 * 3600, .tr), "bu sabah 07:00")
+        XCTAssertEqual(g.updatedText(now: 10 * 3600, .en), "this morning 07:00")
+        XCTAssertEqual(Glance(Self.mockup(), updated: 16 * 3600).updatedText(now: 17 * 3600, .tr), "bugün 16:00")
+        XCTAssertEqual(g.updatedText(now: 86_400 + 3600, .tr), "dün 07:00")
+        XCTAssertEqual(g.updatedText(now: 5 * 86_400, .en), "Jan 1 07:00")
+        XCTAssertEqual(g.loadDayLabels(.tr)?.first, "Cum")
+        XCTAssertEqual(g.loadDayLabels(.en)?.last, "today")
+        XCTAssertNil(g.healthAge)
+        XCTAssertNil(g.healthAxis)
     }
 
     /// Every day of a synthetic history reads, in both languages, without a hole.

@@ -61,6 +61,7 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Open Longevity
+        CFBundleLocalizations: [en, tr]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

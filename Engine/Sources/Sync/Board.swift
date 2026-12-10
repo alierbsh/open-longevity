@@ -17,7 +17,7 @@ public struct Board: Sendable, Codable {
         today = Today(s, firstDay: firstDay, updatedAt: updatedAt, lang)
         healthspan = HealthspanPage(s.healthspan, age: p.age, female: p.female, lang)
         trends = TrendsPage(Effects.compute(Effects.Inputs(p, workouts: workouts, firstDay: firstDay), end: day, shifts: shifts), lang)
-        glance = Glance(s, updated: updatedAt)
+        glance = Glance(s, updated: updatedAt, age: p.age, lang: lang)
     }
 
     public init(_ ledger: Ledger, profile: Profile, day: Int, updatedAt: Int?, shifts: Int = Effects.shifts, _ lang: Language) {

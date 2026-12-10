@@ -40,6 +40,9 @@ public struct Snapshot: Sendable, Codable {
         public let regularity14: Double?
         public let onsetSpread14: Double?
         public let brokenNight: Bool?
+        /// Last night's main sleep: onset and wake, wall-clock seconds.
+        public var onset: Int? = nil
+        public var wake: Int? = nil
     }
 
     public struct LoadCard: Sendable, Codable {
@@ -55,6 +58,8 @@ public struct Snapshot: Sendable, Codable {
         public let label: Int?
         public let maxHR: Double
         public let maxHRObserved: Bool
+        /// Each of the last 7 days' load, oldest first, ending today.
+        public var recent: [Double?]? = nil
     }
 
     public struct DaytimeCard: Sendable, Codable {
@@ -106,10 +111,12 @@ extension Pipeline {
                             hrvWindows: r.hrv.windows, hrvNights: r.hrv.nights,
                             eveningContext: daytime.eveningZ[d].map { $0 >= Daytime.eveningContextZ }),
             sleep: .init(state: s.status, minutesAsleep: nights.main[d]?.tst, typicalMinutes: s.typical, targetMinutes: s.target,
-                         balance7: s.balanceTypical, regularity14: s.sri14, onsetSpread14: s.onsetSD14, brokenNight: s.broken),
+                         balance7: s.balanceTypical, regularity14: s.sri14, onsetSpread14: s.onsetSD14, brokenNight: s.broken,
+                         onset: nights.main[d]?.onset, wake: nights.main[d]?.wake),
             load: .init(state: l.status, today: l.load, week: l.week, bandLow: l.bandLow, bandHigh: l.bandHigh,
                         todayLow: l.todayLow, todayHigh: l.todayHigh, label: l.label,
-                        maxHR: daytime.hrMax, maxHRObserved: daytime.hrMaxObserved),
+                        maxHR: daytime.hrMax, maxHRObserved: daytime.hrMaxObserved,
+                        recent: (d - 6...d).map { $0 >= 0 ? daytime.load[$0].load : nil }),
             daytime: .init(state: daytime.status[d], restingHR: daytime.dayRHR[d], stripEpisodes: daytime.stripEpisodes[d],
                            still: daytime.stillKind),
             monitor: .init(state: m.status, vitals: m.vitals, out: m.outCount, flag: m.flag,

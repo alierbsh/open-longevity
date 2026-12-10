@@ -79,6 +79,17 @@ final class SyncTests: XCTestCase {
             XCTAssertNotNil(board.healthspan.value)
             XCTAssertEqual(board.trends.habits.count, Effects.Habit.allCases.count)
             XCTAssertEqual(board.glance.day, 119)
+            // The widget gets the app's language, the week's bars and the health age the page shows.
+            XCTAssertEqual(board.glance.lang, lang)
+            XCTAssertEqual(board.glance.loadDays?.count, 7)
+            XCTAssertEqual(board.glance.age, 30)
+            XCTAssertEqual(board.glance.healthAgeText(lang)?.value, board.healthspan.value)
+            if let axis = board.glance.healthAxis {
+                XCTAssertTrue(axis.low <= axis.estimate && axis.estimate <= axis.high)
+            } else {
+                XCTFail("no axis")
+            }
+            XCTAssertNotNil(board.glance.sleepOnset)
             let copy = try JSONDecoder().decode(Board.self, from: JSONEncoder().encode(board))
             XCTAssertEqual(copy.today.sentence, board.today.sentence)
             XCTAssertEqual(copy.glance, board.glance)

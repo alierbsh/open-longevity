@@ -1,11 +1,14 @@
 import Engine
 
-/// What widgets and the watch read: words and positions only, no measured values (research/10,
-/// decision 11). Small enough to write after every update, readable while the phone is locked.
+/// What widgets and the watch read: words, positions and the few scores the design's widgets show (last
+/// night's sleep, the 7-day load, the health age). No samples and no vital values (research/10, decision 11).
+/// Small enough to write after every update, readable while the phone is locked.
 public struct Glance: Sendable, Codable, Equatable {
     public let day: Int
     /// Wall-clock time of the update.
     public let updated: Int?
+    /// The language the app wrote it in, so the widget speaks the same one.
+    public var lang: Language?
     public let recovery: Recovery.Status
     public let recoveryLevel: Int?
     /// −3…3 on the arc.
@@ -18,10 +21,25 @@ public struct Glance: Sendable, Codable, Equatable {
     public let loadLabel: Int?
     /// Two or more night vitals out of range.
     public let vitalsFlag: Bool?
+    /// Last night asleep and a typical night, minutes; onset and wake, wall-clock seconds.
+    public var sleepMinutes: Double?
+    public var typicalMinutes: Double?
+    public var sleepOnset: Int?
+    public var sleepWake: Int?
+    /// The 7-day load and each of the last 7 days, oldest first, ending today.
+    public var loadWeek: Double?
+    public var loadDays: [Double?]?
+    /// Health age with its range, and the completed years it is read against.
+    public var healthAge: Double?
+    public var healthAgeLow: Double?
+    public var healthAgeHigh: Double?
+    public var age: Int?
 
-    public init(_ s: Snapshot, updated: Int? = nil) {
+    /// `age` (years, as Health has it) adds the health age; `lang` is the language the app shows.
+    public init(_ s: Snapshot, updated: Int? = nil, age: Double? = nil, lang: Language? = nil) {
         day = s.day
         self.updated = updated
+        self.lang = lang
         recovery = s.recovery.state
         let placed = s.recovery.state == .full || s.recovery.state == .partial
         recoveryLevel = placed ? s.recovery.level : nil
@@ -35,21 +53,117 @@ public struct Glance: Sendable, Codable, Equatable {
         load = s.load.state
         loadLabel = s.load.label
         vitalsFlag = s.monitor.flag
+        sleepMinutes = s.sleep.minutesAsleep
+        typicalMinutes = s.sleep.typicalMinutes
+        sleepOnset = s.sleep.minutesAsleep == nil ? nil : s.sleep.onset
+        sleepWake = s.sleep.minutesAsleep == nil ? nil : s.sleep.wake
+        loadWeek = s.load.week
+        loadDays = s.load.recent
+        if let age, let h = Healthspan.healthAge(s.healthspan.assessment, age: age.rounded(.down)) {
+            // Completed years, as the Healthspan page counts them.
+            self.age = Int(age.rounded(.down))
+            healthAge = h.value
+            healthAgeLow = h.low
+            healthAgeHigh = h.high
+        }
     }
 
     /// The inline lock-screen line: "Toparlanma alışılmış · Uyku kısa" / "Recovery usual · Sleep short".
     public func line(_ lang: Language) -> String {
         let tr = lang == .tr
-        let r: String
-        switch recovery {
-        case .noData: r = Words.noData(lang).lowercased()
-        case .calibrating: r = tr ? "kalibre oluyor" : "calibrating"
-        case .partial, .full: r = Words.level(recoveryLevel, lang).lowercased()
-        }
-        var text = (tr ? "Toparlanma " : "Recovery ") + r
+        var text = (tr ? "Toparlanma " : "Recovery ") + word(lang).lowercased()
         if let s = sleepAgainstTypical {
             text += " · " + (tr ? "Uyku " + ["kısa", "tipik", "uzun"][s + 1] : "Sleep " + ["short", "typical", "long"][s + 1])
         }
         return text
     }
+
+    // MARK: - What the widgets write
+
+    /// Recovery's word: "Alışılmış", "Kalibre oluyor", "Veri yok".
+    public func word(_ lang: Language) -> String {
+        switch recovery {
+        case .noData: return Words.noData(lang)
+        case .calibrating: return Words.calibrating(lang)
+        case .partial, .full: return Words.level(recoveryLevel, lang)
+        }
+    }
+
+    /// When the numbers are from, against `now` (wall-clock seconds): "bu sabah 06:58" / "this morning 06:58",
+    /// "bugün 16:05" / "today 16:05", "dün 22:10" / "yesterday 22:10", else "7 Ara 22:10" / "Dec 7 22:10".
+    public func updatedText(now: Int, _ lang: Language) -> String? {
+        guard let u = updated else { return nil }
+        let tr = lang == .tr, clock = Format.clock(u)
+        let days = Self.dayNumber(now) - Self.dayNumber(u)
+        switch days {
+        case 0:
+            let morning = ((u % 86_400) + 86_400) % 86_400 < 12 * 3600
+            return morning ? (tr ? "bu sabah \(clock)" : "this morning \(clock)") : (tr ? "bugün \(clock)" : "today \(clock)")
+        case 1:
+            return tr ? "dün \(clock)" : "yesterday \(clock)"
+        default:
+            return "\(Format.dayMonth(u, lang)) \(clock)"
+        }
+    }
+
+    /// Last night's sleep as the design writes it in widgets: "7:05".
+    public var sleepText: String? { sleepMinutes.map { Format.hoursMinutes($0) } }
+
+    /// "tipik 7:20 · alışılmış" / "typical 7:20 · usual"; short and long nights say so.
+    public func sleepDetail(_ lang: Language) -> String? {
+        guard let t = typicalMinutes else { return nil }
+        let tr = lang == .tr
+        var text = (tr ? "tipik " : "typical ") + Format.hoursMinutes(t)
+        if let s = sleepAgainstTypical {
+            text += " · " + (tr ? ["kısa", "alışılmış", "uzun"][s + 1] : ["short", "usual", "long"][s + 1])
+        }
+        return text
+    }
+
+    /// The 7-day load: "265".
+    public func loadText(_ lang: Language) -> String? { loadWeek.map { Format.number($0, lang) } }
+
+    /// "alışılmış hafta" / "usual week"; lighter and heavier weeks say so.
+    public func loadDetail(_ lang: Language) -> String? {
+        guard let l = loadLabel else { return nil }
+        let tr = lang == .tr
+        return tr ? ["hafif hafta", "alışılmış hafta", "ağır hafta"][l + 1] : ["light week", "usual week", "heavy week"][l + 1]
+    }
+
+    /// Under the 7 bars: the first day's short name and "bugün" / "today" (the update's day is today).
+    public func loadDayLabels(_ lang: Language) -> (first: String, last: String)? {
+        guard let u = updated else { return nil }
+        let first = Format.weekdaysShort[lang]![Format.Day((Self.dayNumber(u) - 6) * 86_400).weekday]
+        return (first, lang == .tr ? "bugün" : "today")
+    }
+
+    /// "21,3" with "sağlık yaşı" / "health age", and "aralık 20,3–21,6" / "range 20.3–21.6".
+    public func healthAgeText(_ lang: Language) -> (value: String, label: String, range: String?)? {
+        guard let h = healthAge else { return nil }
+        let tr = lang == .tr
+        var range: String?
+        if let lo = healthAgeLow, let hi = healthAgeHigh {
+            range = (tr ? "aralık " : "range ") + Format.number(lo, decimals: 1, lang) + "–" + Format.number(hi, decimals: 1, lang)
+        }
+        return (Format.number(h, decimals: 1, lang), tr ? "sağlık yaşı" : "health age", range)
+    }
+
+    /// On the ±4-year axis (in favor to the left), as shares of its width: the estimate and its range.
+    public var healthAxis: (estimate: Double, low: Double, high: Double)? {
+        guard let h = healthAge, let a = age else { return nil }
+        func share(_ favor: Double) -> Double { min(max(0.5 - favor / 8, 0), 1) }
+        let years = Double(a)
+        return (share(years - h), share(years - (healthAgeLow ?? h)), share(years - (healthAgeHigh ?? h)))
+    }
+
+    /// The lock screen's second line: "Uyku 7:05 · Yük 265" / "Sleep 7:05 · Load 265".
+    public func scoresLine(_ lang: Language) -> String? {
+        let tr = lang == .tr
+        var parts: [String] = []
+        if let s = sleepText { parts.append((tr ? "Uyku " : "Sleep ") + s) }
+        if let l = loadText(lang) { parts.append((tr ? "Yük " : "Load ") + l) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    static func dayNumber(_ t: Int) -> Int { t >= 0 ? t / 86_400 : (t - 86_399) / 86_400 }
 }
