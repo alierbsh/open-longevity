@@ -323,13 +323,23 @@ struct HowPage: View {
                 .foregroundStyle(Theme.soft)
                 .padding(.top, 24)
                 .fixedSize(horizontal: false, vertical: true)
-            text.wordsLead.reduce(Text("")) { sum, run in
-                sum + (run.bold ? Text(run.text).bold().foregroundStyle(Theme.label) : Text(run.text))
-            }
+            Text(Self.lead(text.wordsLead))
             .font(.system(size: 16))
             .foregroundStyle(Theme.soft)
             .padding(.top, 10)
             .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The lead with its bold words (Text concatenation is deprecated in iOS 26).
+    static func lead(_ runs: [Onboarding.Run]) -> AttributedString {
+        runs.reduce(into: AttributedString()) { out, run in
+            var part = AttributedString(run.text)
+            if run.bold {
+                part.inlinePresentationIntent = .stronglyEmphasized
+                part.foregroundColor = Theme.label
+            }
+            out += part
         }
     }
 }
