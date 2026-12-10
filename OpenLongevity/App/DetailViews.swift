@@ -155,7 +155,7 @@ struct ScaleBar: View {
 }
 
 /// A short series over its usual band: dots outside the band orange, the last one white.
-struct SeriesChart: View {
+struct BandSeries: View {
     let series: Details.Series
     var mean: [Double?]? = nil
     var dots = true
@@ -272,7 +272,7 @@ struct RecoveryDetailView: View {
                         Legend(items: [(Theme.label, d.monthLegend[0]), (Theme.purple.opacity(0.35), d.monthLegend[1])])
                     }
                 }
-                SeriesChart(series: d.month, mean: d.monthMean).frame(height: 110).padding(.top, 10)
+                BandSeries(series: d.month, mean: d.monthMean).frame(height: 110).padding(.top, 10)
                 Note(text: d.monthNote).padding(.top, 8)
             }
             HowCard(title: d.howTitle, text: d.how)
@@ -302,7 +302,7 @@ struct InputRowView: View {
                 }
             }
             .frame(width: 112, alignment: .leading)
-            SeriesChart(series: row.series).frame(height: 62)
+            BandSeries(series: row.series).frame(height: 62)
         }
     }
 }
@@ -520,7 +520,7 @@ struct VitalsDetailView: View {
                             Text(row.unit).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
                         }
                     }
-                    SeriesChart(series: row.series).frame(height: 64).padding(.top, 8)
+                    BandSeries(series: row.series).frame(height: 64).padding(.top, 8)
                     Text(row.note).font(.system(size: 12)).monospacedDigit().foregroundStyle(Theme.secondary).padding(.top, 6)
                 }
             }
@@ -606,7 +606,7 @@ struct LoadDetailView: View {
                     Spacer()
                     Legend(items: [(Theme.purple.opacity(0.35), d.weeksLegend)])
                 }
-                SeriesChart(series: d.weeks).frame(height: 100).padding(.top, 10)
+                BandSeries(series: d.weeks).frame(height: 100).padding(.top, 10)
                 Note(text: d.weeksNote).padding(.top, 8)
             }
             HowCard(title: d.howTitle, text: d.how)
@@ -709,7 +709,7 @@ struct DaytimeDetailView: View {
                     }
                 }
                 .padding(.top, 4)
-                SeriesChart(series: d.month).frame(height: 90).padding(.top, 8)
+                BandSeries(series: d.month).frame(height: 90).padding(.top, 8)
                 Note(text: d.monthNote).padding(.top, 8)
             }
             Note(text: d.footer).padding(.horizontal, 4)

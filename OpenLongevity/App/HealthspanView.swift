@@ -197,7 +197,7 @@ struct DirectionChart: View {
     var body: some View {
         GeometryReader { g in
             let x0 = 24.0, w = g.size.width, plot = g.size.height - 18
-            let values = points.flatMap { [$0.low, $0.high] } + [0]
+            let values: [Double] = points.flatMap { (p: HealthspanPage.TrendPoint) -> [Double] in [p.low, p.high] } + [0]
             let lo = (values.min() ?? -1) - 0.3, hi = (values.max() ?? 1) + 0.3
             let span = Double(points.last!.daysAgo - points.first!.daysAgo)
             let x = { (p: HealthspanPage.TrendPoint) in x0 + Double(points.first!.daysAgo - p.daysAgo) / max(span, 1) * (w - x0) }
