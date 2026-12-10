@@ -50,6 +50,8 @@ struct DetailScreen<Content: View>: View {
         .background(ScreenBackground())
         .navigationTitle(date ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        // The tab's own page hides the bar; this page keeps it for the back button and the swipe back.
+        .toolbar(.visible, for: .navigationBar)
     }
 }
 
