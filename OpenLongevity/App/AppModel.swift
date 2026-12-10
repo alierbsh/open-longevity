@@ -39,9 +39,10 @@ final class AppModel: ObservableObject {
     private init() {
         // The language the app runs in: Turkish or English, as the phone (or its per-app setting) asks.
         lang = Bundle.main.preferredLocalizations.first?.hasPrefix("tr") == true ? .tr : .en
-        source = Source(rawValue: UserDefaults.standard.string(forKey: "source") ?? "") ?? .demo
+        let saved = Source(rawValue: UserDefaults.standard.string(forKey: "source") ?? "") ?? .demo
+        source = saved
         profile = Profile(age: 30, female: false)
-        onboarded = UserDefaults.standard.bool(forKey: "onboarded") || source == .health
+        onboarded = UserDefaults.standard.bool(forKey: "onboarded") || saved == .health
     }
 
     func finishOnboarding() {
