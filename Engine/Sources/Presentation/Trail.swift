@@ -100,7 +100,7 @@ public struct Trail: Sendable, Codable, Equatable {
     }
 
     /// The night in a few words: as it is this morning, as it was on an earlier day.
-    static func headline(_ state: Recovery.Status, level: Int?, past: Bool, _ lang: Language) -> String {
+    public static func headline(_ state: Recovery.Status, level: Int?, past: Bool, _ lang: Language) -> String {
         let tr = lang == .tr
         switch state {
         case .noData:
@@ -124,6 +124,29 @@ public struct Trail: Sendable, Codable, Equatable {
 
     static func word(_ side: Int, _ lang: Language) -> String {
         lang == .tr ? ["alışılmışın altında", "alışılmış", "alışılmışın üstünde"][side + 1] : ["below usual", "usual", "above usual"][side + 1]
+    }
+
+    /// A row's name, for a widget that carries the row's place but not its words.
+    public static func name(_ kind: Measure.Kind, _ lang: Language) -> String {
+        switch kind {
+        case .hrv: return Words.input(.hrv, lang)
+        case .sleepHR: return Words.input(.sleepHR, lang)
+        case .resp: return Words.input(.resp, lang)
+        case .wtemp: return Words.input(.wtemp, lang)
+        case .sleep: return lang == .tr ? "Uyku süresi" : "Sleep"
+        case .load: return lang == .tr ? "Yük, son 7 gün" : "Load, last 7 days"
+        }
+    }
+
+    /// A row's word from the side its value is on: inside the usual range, over it, under it.
+    public static func word(_ kind: Measure.Kind, side: Int?, _ lang: Language) -> String {
+        guard let side, (-1...1).contains(side) else { return Words.noData(lang) }
+        let tr = lang == .tr
+        switch kind {
+        case .sleep: return (tr ? ["tipiğinden kısa", "tipik", "tipiğinden uzun"] : ["shorter than typical", "typical", "longer than typical"])[side + 1]
+        case .load: return (tr ? ["hafif hafta", "alışılmış hafta", "ağır hafta"] : ["light week", "usual week", "heavy week"])[side + 1]
+        default: return word(side, lang)
+        }
     }
 
     /// A Recovery input: its usual range is the middle third of the line, as on the chip.
@@ -150,7 +173,7 @@ public struct Trail: Sendable, Codable, Equatable {
 
     /// Last night's sleep against the typical night: the line runs two hours either side of it.
     static func sleep(_ s: Snapshot.SleepCard, _ lang: Language) -> Measure {
-        let tr = lang == .tr, name = tr ? "Uyku süresi" : "Sleep", unit = tr ? "sa" : "h"
+        let tr = lang == .tr, name = Self.name(.sleep, lang), unit = tr ? "sa" : "h"
         func bare(_ value: String?, _ word: String) -> Measure {
             Measure(kind: .sleep, name: name, value: value, unit: unit, word: word, side: nil, dot: nil, bandFrom: nil, bandTo: nil,
                     low: nil, high: nil)
@@ -159,15 +182,14 @@ public struct Trail: Sendable, Codable, Equatable {
         guard let t = s.typicalMinutes else { return bare(Format.hoursMinutes(m), tr ? "tipik süren oluşuyor" : "typical night forming") }
         let u = Today.usualSleepMinutes, span = 4 * u
         let side = m > t + u ? 1 : (m < t - u ? -1 : 0)
-        let words = tr ? ["tipiğinden kısa", "tipik", "tipiğinden uzun"] : ["shorter than typical", "typical", "longer than typical"]
-        return Measure(kind: .sleep, name: name, value: Format.hoursMinutes(m), unit: unit, word: words[side + 1], side: side,
+        return Measure(kind: .sleep, name: name, value: Format.hoursMinutes(m), unit: unit, word: word(.sleep, side: side, lang), side: side,
                        dot: min(max((m - (t - span)) / (2 * span), 0.02), 0.98), bandFrom: 0.375, bandTo: 0.625,
                        low: Format.hoursMinutes(t - u), high: Format.hoursMinutes(t + u))
     }
 
     /// The trailing week's load against the usual week.
     static func load(_ l: Snapshot.LoadCard, _ lang: Language) -> Measure {
-        let tr = lang == .tr, name = tr ? "Yük, son 7 gün" : "Load, last 7 days"
+        let tr = lang == .tr, name = Self.name(.load, lang)
         func bare(_ value: String?, _ word: String) -> Measure {
             Measure(kind: .load, name: name, value: value, unit: "", word: word, side: nil, dot: nil, bandFrom: nil, bandTo: nil,
                     low: nil, high: nil)
@@ -177,9 +199,8 @@ public struct Trail: Sendable, Codable, Equatable {
             return bare(Format.number(w, lang), tr ? "alışılmış haftan oluşuyor" : "usual week forming")
         }
         let side = w < lo ? -1 : (w > hi ? 1 : 0)
-        let words = tr ? ["hafif hafta", "alışılmış hafta", "ağır hafta"] : ["light week", "usual week", "heavy week"]
         let margin = 0.6 * (hi - lo), from = lo - margin, width = hi + margin - from
-        return Measure(kind: .load, name: name, value: Format.number(w, lang), unit: "", word: words[side + 1], side: side,
+        return Measure(kind: .load, name: name, value: Format.number(w, lang), unit: "", word: word(.load, side: side, lang), side: side,
                        dot: min(max((w - from) / width, 0.02), 0.98), bandFrom: margin / width, bandTo: (hi - from) / width,
                        low: Format.number(lo, lang), high: Format.number(hi, lang))
     }

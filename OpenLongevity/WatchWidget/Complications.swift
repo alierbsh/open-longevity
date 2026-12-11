@@ -10,6 +10,12 @@ struct OpenLongevityComplications: WidgetBundle {
         RecoveryComplication()
         SleepComplication()
         LoadComplication()
+        HorizonComplication()
+        BodyAgeComplication()
+        HRVComplication()
+        SleepHRComplication()
+        RespirationComplication()
+        WristTempComplication()
     }
 }
 
@@ -33,7 +39,7 @@ struct SleepComplication: Widget {
         }
         .configurationDisplayName(tr ? "Uyku" : "Sleep")
         .description(tr ? "Dün gecenin uyku süresi." : "Last night's sleep.")
-        .supportedFamilies([.accessoryCircular, .accessoryCorner])
+        .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -45,7 +51,7 @@ struct LoadComplication: Widget {
         }
         .configurationDisplayName(tr ? "Yük" : "Load")
         .description(tr ? "Son 7 günün nabız yükü." : "The last 7 days' heart-rate load.")
-        .supportedFamilies([.accessoryCircular, .accessoryCorner])
+        .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -120,6 +126,19 @@ struct MetricComplicationView: View {
                 .font(.system(size: 18, weight: .semibold))
                 .widgetAccentable()
                 .widgetLabel { Text(value).monospacedDigit().privacySensitive() }
+        case .accessoryInline:
+            Text("\(Image(systemName: icon)) \(value)").privacySensitive()
+        case .accessoryRectangular:
+            // The Smart Stack: the value, and where it sits against the typical night or the usual week.
+            let mark = g?.mark(metric == .sleep ? .sleep : .load)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(Trail.word(metric == .sleep ? .sleep : .load, side: mark?.side, lang))
+                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+                Text(value).font(.system(size: 22, weight: .heavy)).monospacedDigit().widgetAccentable()
+                MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, weight: 4).frame(height: 12)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .privacySensitive()
         default:
             ZStack {
                 AccessoryWidgetBackground()

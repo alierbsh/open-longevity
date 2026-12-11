@@ -17,6 +17,7 @@ struct OpenLongevityWidgets: WidgetBundle {
         SleepWidget()
         LoadWidget()
         HealthspanWidget()
+        RangeWidgets().body
     }
 }
 

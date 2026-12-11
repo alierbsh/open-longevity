@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 /// Shapes the widgets, the complications and the watch app share.
 
@@ -93,6 +94,111 @@ struct GaugeRing: View {
                         .frame(width: 9, height: 9)
                         .position(x: rect.midX + r * cos(a), y: rect.midY + r * sin(a))
                 }
+            }
+        }
+    }
+}
+
+// MARK: - Rows against their own range
+
+/// A row's mark: a dot inside the usual range, a triangle pointing up over it, down under it.
+struct StateMark: Shape {
+    let side: Int?
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        switch side {
+        case 1:
+            p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            p.closeSubpath()
+        case -1:
+            p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+            p.closeSubpath()
+        default:
+            p.addEllipse(in: rect)
+        }
+        return p
+    }
+}
+
+extension Theme {
+    /// A value against its own usual range. Always beside a mark and a word.
+    static func state(_ side: Int?) -> Color {
+        switch side {
+        case 1: return above
+        case -1: return below
+        case 0: return usual
+        default: return secondary
+        }
+    }
+}
+
+/// A row's line on a widget: thin all the way, thick over the usual range, the night's dot on it.
+struct MarkLine: View {
+    let from: Double?
+    let to: Double?
+    let dot: Double?
+    var color: Color = Theme.usual
+    var weight: CGFloat = 5
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, y = g.size.height / 2
+            ZStack {
+                Capsule().fill(Theme.track).frame(width: w, height: 2).position(x: w / 2, y: y)
+                if let from, let to {
+                    Capsule().fill(Theme.usual)
+                        .frame(width: max((to - from) * w, 2), height: weight)
+                        .position(x: (from + to) / 2 * w, y: y)
+                        .widgetAccentable()
+                }
+                if let dot {
+                    Circle().fill(.white)
+                        .overlay(Circle().stroke(color, lineWidth: 1.5).padding(-2.5))
+                        .frame(width: weight + 4, height: weight + 4)
+                        .position(x: min(max(dot * w, weight), w - weight), y: y)
+                }
+            }
+        }
+    }
+}
+
+/// The band and the trail on a widget: the last nights against the usual range (0 its middle, ±1 its edges), the
+/// newest as the bright dot. Drawn flat: a widget is a still picture.
+struct HorizonGlance: View {
+    let trail: [Double?]
+    var tint: Color = Theme.usual
+
+    var body: some View {
+        Canvas { context, size in
+            let n = trail.count, w = Double(size.width), h = Double(size.height)
+            let centre = h * 0.5, half = h * 0.17
+            let band = CGRect(x: 0, y: centre - half, width: w, height: half * 2)
+            context.fill(Path(CGRect(x: 0, y: centre - half * 2.4, width: w, height: half * 4.8)),
+                         with: .linearGradient(Gradient(colors: [tint.opacity(0), tint.opacity(0.16), tint.opacity(0)]),
+                                               startPoint: CGPoint(x: 0, y: centre - half * 2.4), endPoint: CGPoint(x: 0, y: centre + half * 2.4)))
+            context.fill(Path(band), with: .color(tint.opacity(0.26)))
+            guard n > 0 else { return }
+            func x(_ i: Int) -> Double { n > 1 ? 6 + (w - 18) * Double(i) / Double(n - 1) : w - 12 }
+            func y(_ p: Double) -> Double { centre - min(max(p, -2.6), 2.6) * half }
+            var path = Path(), drawing = false
+            for (i, p) in trail.enumerated() {
+                guard let p else { drawing = false; continue }
+                let point = CGPoint(x: x(i), y: y(p))
+                if drawing { path.addLine(to: point) } else { path.move(to: point); drawing = true }
+            }
+            context.stroke(path, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            for (i, p) in trail.enumerated() {
+                guard let p else { continue }
+                let newest = i == n - 1, r = newest ? 3.5 : 1.5
+                if newest {
+                    context.fill(Path(ellipseIn: CGRect(x: x(i) - 9, y: y(p) - 9, width: 18, height: 18)), with: .color(.white.opacity(0.16)))
+                }
+                context.fill(Path(ellipseIn: CGRect(x: x(i) - r, y: y(p) - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(newest ? 1 : 0.6)))
             }
         }
     }

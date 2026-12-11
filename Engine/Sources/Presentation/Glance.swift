@@ -35,6 +35,26 @@ public struct Glance: Sendable, Codable, Equatable {
     public var healthAgeHigh: Double?
     public var age: Int?
 
+    /// A row without its number: where the night sits on its line, and on which side of the usual range. The glance
+    /// can be read while the phone is locked, so it carries places and words, never the measurements themselves.
+    public struct Mark: Sendable, Codable, Equatable {
+        public let kind: Trail.Measure.Kind
+        public let side: Int?
+        public let dot: Double?
+        public let from: Double?
+        public let to: Double?
+    }
+
+    /// Today's six rows as marks: HRV, sleeping heart rate, breathing, wrist temperature, sleep, load.
+    public var marks: [Mark]? = nil
+    /// The last nights' places on the band of the usual range (0 its middle, ±1 its edges), oldest first.
+    public var trail: [Double?]? = nil
+
+    public func mark(_ kind: Trail.Measure.Kind) -> Mark? { marks?.first { $0.kind == kind } }
+
+    /// "Her zamanki gibisin": the hero's headline, for the widgets.
+    public func headline(_ lang: Language) -> String { Trail.headline(recovery, level: recoveryLevel, past: false, lang) }
+
     /// `age` (years, as Health has it) adds Body Age; `lang` is the language the app shows.
     public init(_ s: Snapshot, updated: Int? = nil, age: Double? = nil, lang: Language? = nil) {
         day = s.day
@@ -59,6 +79,9 @@ public struct Glance: Sendable, Codable, Equatable {
         sleepWake = s.sleep.minutesAsleep == nil ? nil : s.sleep.wake
         loadWeek = s.load.week
         loadDays = s.load.recent
+        let rows = Today.chipOrder.map { Trail.measure(Today.chip($0, s.recovery.readings[$0], .en), .en) }
+            + [Trail.sleep(s.sleep, .en), Trail.load(s.load, .en)]
+        marks = rows.map { Mark(kind: $0.kind, side: $0.side, dot: $0.dot, from: $0.bandFrom, to: $0.bandTo) }
         if let age, let h = Healthspan.healthAge(s.healthspan.assessment, age: age.rounded(.down)) {
             // Completed years, as the Healthspan page counts them.
             self.age = Int(age.rounded(.down))

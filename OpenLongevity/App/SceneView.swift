@@ -403,42 +403,6 @@ extension HeroWords where Middle == EmptyView {
     }
 }
 
-/// A row's mark: a dot inside the usual range, a triangle pointing up over it, down under it.
-struct StateMark: Shape {
-    let side: Int?
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        switch side {
-        case 1:
-            p.move(to: CGPoint(x: rect.midX, y: rect.minY))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-            p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-            p.closeSubpath()
-        case -1:
-            p.move(to: CGPoint(x: rect.minX, y: rect.minY))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-            p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-            p.closeSubpath()
-        default:
-            p.addEllipse(in: rect)
-        }
-        return p
-    }
-}
-
-extension Theme {
-    /// A value against its own usual range. Always beside a mark and a word.
-    static func state(_ side: Int?) -> Color {
-        switch side {
-        case 1: return above
-        case -1: return below
-        case 0: return usual
-        default: return secondary
-        }
-    }
-}
-
 /// One measure: its name and word, the value, and the line with the usual range and the night's dot on it.
 struct MeasureRow: View {
     @EnvironmentObject var model: AppModel

@@ -308,6 +308,27 @@ final class TrailTests: XCTestCase {
         XCTAssertEqual(Trail(p, firstDay: person.raw.firstDay, day: 5, .tr).nights.count, 6)
     }
 
+    /// The widgets' summary carries each row's place and side, and the nights' places: no measurement in it.
+    func testTheGlanceCarriesPlacesNotMeasurements() throws {
+        let person = SyntheticHealth(days: 60, seed: 2)
+        let p = Pipeline(person.raw, age: 30, female: false)
+        let s = p.snapshot(on: 59, direction: false)
+        let g = Glance(s, age: 30, lang: .tr)
+        let marks = try XCTUnwrap(g.marks)
+        XCTAssertEqual(marks.map(\.kind), [.hrv, .sleepHR, .resp, .wtemp, .sleep, .load])
+        let night = try XCTUnwrap(Trail(p, firstDay: person.raw.firstDay, day: 59, .tr).nights.last)
+        for (mark, row) in zip(marks, night.measures) {
+            XCTAssertEqual(mark.dot, row.dot)
+            XCTAssertEqual(mark.side, row.side)
+            XCTAssertEqual(Trail.word(mark.kind, side: mark.side, .tr), row.side == nil ? Words.noData(.tr) : row.word)
+            XCTAssertEqual(Trail.name(mark.kind, .tr), row.name)
+        }
+        XCTAssertEqual(g.headline(.tr), night.headline)
+        let json = String(decoding: try JSONEncoder().encode(marks), as: UTF8.self)
+        XCTAssertFalse(json.contains("value"))
+        XCTAssertEqual(g.mark(.hrv), marks.first)
+    }
+
     func testTrendHeadline() {
         func metric(_ means: [Double], width: Double = 10) -> TrendsPage.Metric {
             TrendsPage.Metric(kind: .hrv, name: "HRV", caption: "HRV", unit: "ms",

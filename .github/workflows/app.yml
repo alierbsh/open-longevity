@@ -8,6 +8,10 @@ on:
   pull_request:
     paths: ["OpenLongevity/**", "Engine/Sources/**", "Engine/Package.swift", ".github/workflows/app.yml"]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac runner image (one with Xcode 26)
+        default: macos-26
 
 # The token can only read: nothing here writes to the repository. Actions are pinned to a commit.
 permissions:
@@ -15,7 +19,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

@@ -33,12 +33,15 @@ public struct Board: Sendable, Codable {
         healthspan = page
         trends = TrendsPage(Effects.compute(Effects.Inputs(p, workouts: workouts, firstDay: firstDay), end: day, shifts: shifts),
                             pipeline: p, day: day, monitor: s.monitor, todayStart: todayStart, lang)
-        glance = Glance(s, updated: updatedAt, age: p.age, lang: lang)
+        let nights = Trail(p, firstDay: firstDay, day: day, lang)
+        var summary = Glance(s, updated: updatedAt, age: p.age, lang: lang)
+        summary.trail = nights.nights.map(\.position)
+        glance = summary
         preparation = Preparation(p, firstDay: firstDay, day: day, historyDays: min(day + 1, LedgerSync.historyDays), lang)
         details = Details(p, snapshot: s, today: today, trends: trends, firstDay: firstDay, day: day, workouts: workouts,
                           stages: stages, night: night, updatedAt: updatedAt, samples: samples, lang)
         settings = SettingsPage(p, firstDay: firstDay, day: day, lang)
-        trail = Trail(p, firstDay: firstDay, day: day, lang)
+        trail = nights
     }
 
     public init(_ ledger: Ledger, profile: Profile, day: Int, updatedAt: Int?, stages: [Nights.Span]? = nil,
