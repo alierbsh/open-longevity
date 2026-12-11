@@ -50,14 +50,18 @@ Tap a card and it grows into its page. Every chart can be read by touch: hold it
 - **Load**: the week day by day, today as it built up since midnight against today's range, each workout with its minutes in the watch's heart-rate zones, and eight weeks against your usual week.
 - **Earlier days**: the day pill at the top opens yesterday and every day before it, with the same pages.
 
+**Healthspan** opens on **Body Age**, drawn as arcs of years: an arc for every year you have lived, your own age dashed, Body Age the bright one with its range as a band, inside the dashed arc when your habits are in your favor and outside it when they are against you. The arcs grow out of the centre and light keeps moving through the years; with Reduce Motion they stay still.
+
 <p align="center">
   <img src="docs/images/opening.gif" alt="Today opening: the arc draws in and the night's dot slides to its place" width="320">
+  &nbsp;&nbsp;
+  <img src="docs/images/bodyage.gif" alt="Body Age drawing in: an arc a year grows out of the centre, then the bright band and its dot, and light moves outward through the years" width="320">
 </p>
 
 ## Made to be read by everyone
 
 <p align="center">
-  <img src="docs/images/more.png" alt="The calm view, Healthspan, the night vitals and Today in Turkish" width="100%">
+  <img src="docs/images/more.png" alt="The calm view, Healthspan with Body Age, the night vitals and Today in Turkish" width="100%">
 </p>
 
 - **VoiceOver** says what every chart shows and reads it in a sentence; series charts play as **Audio Graphs**.

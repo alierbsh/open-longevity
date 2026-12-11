@@ -21,4 +21,4 @@ Nothing leaves the phone except that summary for the watch, and the app's files 
 
 ## Pictures
 
-The README's pictures come from the **Screenshots** workflow (run it by hand in the Actions tab): it builds for a simulator and launches the app with `-OLScreen <screen>` (`today`, `recovery`, `sleep`, `load`, `daytime`, `vitals`, `trends`, `healthspan`, `calm`), optionally `-OLScroll <points>`, on its sample data. Debug builds only: a release build ignores those arguments. The app icon is drawn by `Icon/make_icon.py`.
+The README's pictures come from the **Screenshots** workflow (run it by hand in the Actions tab): it builds for a simulator and launches the app with `-OLScreen <screen>` (`today`, `recovery`, `sleep`, `load`, `daytime`, `vitals`, `trends`, `healthspan`, `calm`), optionally `-OLScroll <points>`, on its sample data. Its `only` input shoots just the screens named (`healthspan:0:en`), and `film` records the last of them from its launch. Debug builds only: a release build ignores those arguments. The app icon is drawn by `Icon/make_icon.py`.
