@@ -10,12 +10,7 @@ struct HealthspanView: View {
             if let page = model.board?.healthspan {
                 Hero(page: page)
                 Caption(text: page.contributionsTitle).padding(.top, 6)
-                Card {
-                    ForEach(Array(page.contributions.enumerated()), id: \.offset) { i, c in
-                        ContributionRow(c: c)
-                        if i < page.contributions.count - 1 { Divider().overlay(Theme.line) }
-                    }
-                }
+                ContributionsCard(page: page)
                 if let direction = page.direction {
                     Caption(text: page.directionTitle).padding(.top, 6)
                     DesignCard(padding: EdgeInsets(top: 14, leading: 12, bottom: 12, trailing: 12)) {
@@ -137,8 +132,50 @@ private struct AxisStrip: View {
     }
 }
 
+/// The contributions as one diverging chart: in the person's favour to the left of the zero line, against them to
+/// the right, every row on the same axis, whose ends the header names.
+private struct ContributionsCard: View {
+    let page: HealthspanPage
+
+    var body: some View {
+        let span = page.contributionSpan ?? 1
+        Card {
+            if let favor = page.contributionAxisFavor, let against = page.contributionAxisAgainst {
+                ContributionScale(favor: favor, against: against)
+            }
+            ForEach(Array(page.contributions.enumerated()), id: \.offset) { i, c in
+                ContributionRow(c: c, span: span)
+                if i < page.contributions.count - 1 { Divider().overlay(Theme.line) }
+            }
+        }
+    }
+}
+
+/// "1 yıl lehine · 0 · 1 yıl aleyhine" over the rows, the 0 over their zero line.
+private struct ContributionScale: View {
+    let favor: String
+    let against: String
+
+    var body: some View {
+        ZStack {
+            HStack {
+                Text(favor)
+                Spacer(minLength: 12)
+                Text(against)
+            }
+            Text("0")
+        }
+        .font(.caption2.weight(.semibold))
+        .monospacedDigit()
+        .foregroundStyle(Theme.secondary)
+        .padding(.bottom, 2)
+        .accessibilityHidden(true)
+    }
+}
+
 private struct ContributionRow: View {
     let c: HealthspanPage.Contribution
+    let span: Double
 
     var color: Color {
         guard let y = c.years, y != 0 else { return Theme.secondary }
@@ -146,31 +183,71 @@ private struct ContributionRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text(c.name).font(.subheadline.weight(.bold)).foregroundStyle(Theme.label)
-                Spacer()
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(c.name).font(.subheadline.weight(.bold)).foregroundStyle(c.years == nil ? Theme.secondary : Theme.label)
+                Spacer(minLength: 8)
                 Text(c.text).font(.subheadline.weight(.heavy)).monospacedDigit().foregroundStyle(color)
             }
-            GeometryReader { g in
-                let w = g.size.width, y = c.years ?? 0
-                let length = CGFloat(min(abs(y), 1)) * w / 2
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(Theme.track).frame(height: 2).offset(y: 5)
-                    Rectangle().fill(Color.white.opacity(0.25)).frame(width: 1, height: 12).offset(x: w / 2)
-                    Capsule()
-                        .fill(y > 0 ? Theme.purpleLight : (y < 0 ? Theme.attention : Theme.secondary))
-                        .frame(width: max(length, 3), height: 8)
-                        .offset(x: y > 0 ? w / 2 - length : w / 2, y: 2)
-                }
-            }
-            .frame(height: 12)
-            .accessibilityHidden(true)
+            ContributionBar(years: c.years, span: span).accessibilityHidden(true)
             if let d = c.definition {
                 Text(d).font(.caption).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .padding(.vertical, 7)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One row's bar on the shared axis: a quiet track, the zero line through it, and the bar growing from that line,
+/// flat there and rounded at its end. Zero is a dot on the line; a missing input, a dashed track.
+private struct ContributionBar: View {
+    let years: Double?
+    let span: Double
+    static let height: CGFloat = 10
+
+    /// Length of the bar for a half width `half`; never shorter than its rounded end.
+    func length(_ half: CGFloat) -> CGFloat {
+        let share = min(abs(years ?? 0) / span, 1)
+        return max(CGFloat(share) * half, Self.height / 2)
+    }
+
+    var body: some View {
+        GeometryReader { g in
+            let w: CGFloat = g.size.width
+            let mid: CGFloat = w / 2
+            ZStack(alignment: .topLeading) {
+                track(w)
+                fill(mid)
+                // The zero line, a little taller than the track: one dashed axis down the card.
+                Capsule().fill(Theme.label.opacity(0.5)).frame(width: 2, height: Self.height + 8).offset(x: mid - 1, y: -4)
+            }
+        }
+        .frame(height: Self.height)
         .padding(.vertical, 4)
+    }
+
+    @ViewBuilder func track(_ w: CGFloat) -> some View {
+        if years == nil {
+            Capsule().strokeBorder(Theme.track, style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(width: w, height: Self.height)
+        } else {
+            Capsule().fill(Theme.track.opacity(0.6)).frame(width: w, height: Self.height)
+        }
+    }
+
+    @ViewBuilder func fill(_ mid: CGFloat) -> some View {
+        if let y = years, y != 0 {
+            let l: CGFloat = length(mid)
+            let r: CGFloat = Self.height / 2
+            let corners = y > 0 ? RectangleCornerRadii(topLeading: r, bottomLeading: r)
+                                : RectangleCornerRadii(bottomTrailing: r, topTrailing: r)
+            UnevenRoundedRectangle(cornerRadii: corners, style: .continuous)
+                .fill(y > 0 ? Theme.purpleLight : Theme.attention)
+                .frame(width: l, height: Self.height)
+                .offset(x: y > 0 ? mid - l : mid)
+        } else if years != nil {
+            Circle().fill(Theme.secondary).frame(width: 8, height: 8).offset(x: mid - 4, y: (Self.height - 8) / 2)
+        }
     }
 }
 

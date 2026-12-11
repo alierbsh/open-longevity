@@ -294,6 +294,10 @@ final class LongTermAndTrendsTests: XCTestCase {
         XCTAssertEqual(en.contributions.map(\.name), ["Steps", "VO₂ max", "Activity", "Resting HR", "Sleep duration", "Strength", "Regularity"])
         XCTAssertEqual(tr.contributions.map(\.text), ["0,6 lehine", "0,5 lehine", "0,3 lehine", "0,1 lehine", "0", "0", "0,3 aleyhine"])
         XCTAssertEqual(en.contributions.map(\.text), ["0.6 in favor", "0.5 in favor", "0.3 in favor", "0.1 in favor", "0", "0", "0.3 against"])
+        // Every bar on one axis: a year to either side unless a contribution is bigger.
+        XCTAssertEqual(tr.contributionSpan, 1)
+        XCTAssertEqual([tr.contributionAxisFavor, tr.contributionAxisAgainst, en.contributionAxisFavor, en.contributionAxisAgainst],
+                       ["1 yıl lehine", "1 yıl aleyhine", "1 yr in favor", "1 yr against"])
         let e = Format.number(Healthspan.expectedVO2(age: 30, female: false, kg: 80), .tr)
         XCTAssertEqual(tr.contributions.map(\.definition), ["günde ort. 10.500 adım", "49; yaşına ve kilona göre beklenen \(e)",
                                                             "antrenmanda haftada 160 dk orta, 25 dk yüksek", "gündüz değeri 58 atım/dk",

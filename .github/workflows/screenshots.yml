@@ -9,6 +9,9 @@ on:
       runner:
         description: Mac runner image (one with Xcode 26)
         default: macos-26
+      only:
+        description: "Only these shots, as screen:scroll:language (e.g. healthspan:420:tr healthspan:420:en); empty for all"
+        default: ""
 
 # The token can only read: nothing here writes to the repository. Actions are pinned to a commit.
 permissions:
@@ -41,6 +44,8 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Shoot
         working-directory: OpenLongevity
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           set -x
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -61,6 +66,17 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           ID=io.github.alierbsh.openlongevity
           mkdir -p shots
+          if [ -n "$ONLY" ]; then
+            for item in $ONLY; do
+              [[ "$item" =~ ^[a-z]+:[0-9]+:(en|tr)$ ]] || { echo "not screen:scroll:language: $item"; exit 1; }
+              IFS=: read -r screen scroll lang <<< "$item"
+              xcrun simctl launch --terminate-running-process "$UDID" $ID -OLScreen "$screen" -OLScroll "$scroll" -AppleLanguages "($lang)"
+              sleep 45
+              xcrun simctl io "$UDID" screenshot "shots/$screen-$scroll-$lang.png"
+            done
+            ls -la shots
+            exit 0
+          fi
           for lang in en tr; do
             for screen in today recovery sleep load daytime vitals trends healthspan calm; do
               xcrun simctl launch --terminate-running-process "$UDID" $ID -OLScreen $screen -AppleLanguages "($lang)"

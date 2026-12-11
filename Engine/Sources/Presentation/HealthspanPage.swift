@@ -56,6 +56,12 @@ public struct HealthspanPage: Sendable, Codable {
     public let contributionsTitle: String
     /// Most in the person's favour first, missing inputs last.
     public let contributions: [Contribution]
+    /// Years from the zero line to either end of the contributions' bars: 1, or more when one contribution is
+    /// bigger (up to the next half year). Every row is drawn on it, so the lengths compare.
+    public var contributionSpan: Double? = nil
+    /// The ends of that axis: "1 yıl lehine", "1 yıl aleyhine".
+    public var contributionAxisFavor: String? = nil
+    public var contributionAxisAgainst: String? = nil
     public let directionTitle: String
     /// "Moving in your favor", with "last 4 weeks · mostly regularity" beside it.
     public let direction: String?
@@ -115,6 +121,13 @@ public struct HealthspanPage: Sendable, Codable {
             default: return x.0 < y.0
             }
         }.map(\.1)
+        let largest = contributions.compactMap { $0.years.map(abs) }.max() ?? 0
+        let span = max(1, (largest / 0.5).rounded(.up) * 0.5)
+        let spanText = Format.number(span, decimals: span == span.rounded() ? 0 : 1, lang)
+        let unit = span == 1 ? "yr" : "yrs"
+        contributionSpan = span
+        contributionAxisFavor = tr ? "\(spanText) yıl lehine" : "\(spanText) \(unit) in favor"
+        contributionAxisAgainst = tr ? "\(spanText) yıl aleyhine" : "\(spanText) \(unit) against"
         changes = r.suggestions.map { Self.card($0, lang) }
         direction = r.direction.map { d in
             d.trend == .better ? (tr ? "Lehine kayıyor" : "Moving in your favor") : (tr ? "Aleyhine kayıyor" : "Moving against you")
