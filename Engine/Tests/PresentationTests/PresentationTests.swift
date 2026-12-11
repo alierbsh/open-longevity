@@ -498,6 +498,9 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(tr.pills, ["Hesap yok", "Bulut yok", "Açık kaynak"])
         XCTAssertEqual(en.start, "Start")
         XCTAssertEqual(tr.howTitle, "Başkasıyla değil, kendinle kıyaslar")
+        // The app shows a Body Age, so this page promises only what holds: no population averages for the daily values.
+        XCTAssertEqual(tr.howLead, "Günlük değerlerin senin son haftalarınla karşılaştırılır; nüfus ortalamasıyla değil.")
+        XCTAssertEqual(en.howLead, "Your daily values are compared with your own recent weeks, not with population averages.")
         XCTAssertEqual(tr.wordsLead.map(\.text).joined(), "Önce kelime gelir: alışılmış, altında, üstünde. Sayılar ayrıntıda.")
         XCTAssertEqual(en.wordsLead.filter(\.bold).map(\.text), ["usual", "below", "above"])
         XCTAssertEqual(tr.uses.map(\.partName), ["Toparlanma", "Uyku", "Yük", "Uzun vade", "Uzun vade"])

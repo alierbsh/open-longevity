@@ -73,8 +73,8 @@ public struct Onboarding: Sendable {
         above = tr ? "üstünde" : "above"
         below = tr ? "altında" : "below"
         thisMorning = tr ? "bu sabah" : "this morning"
-        howLead = tr ? "Her değer senin son haftalarınla karşılaştırılır. Nüfus ortalaması ya da yaş puanı yok."
-                     : "Every value is compared with your own recent weeks. No population averages, no age scores."
+        howLead = tr ? "Günlük değerlerin senin son haftalarınla karşılaştırılır; nüfus ortalamasıyla değil."
+                     : "Your daily values are compared with your own recent weeks, not with population averages."
         wordsLead = tr
             ? [Run(text: "Önce kelime gelir: ", bold: false), Run(text: "alışılmış", bold: true), Run(text: ", ", bold: false),
                Run(text: "altında", bold: true), Run(text: ", ", bold: false), Run(text: "üstünde", bold: true),
