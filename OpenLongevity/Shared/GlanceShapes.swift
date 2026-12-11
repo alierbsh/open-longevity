@@ -23,38 +23,6 @@ struct ScaleArc: Shape {
     }
 }
 
-/// The recovery semicircle of the design: track, the ±2 band faint, the usual range (±1) bright, the night as a dot.
-struct WidgetArc: View {
-    let position: Double?
-    let width: CGFloat
-    let dot: CGFloat
-
-    var body: some View {
-        GeometryReader { g in
-            let rect = CGRect(origin: .zero, size: g.size).insetBy(dx: width / 2, dy: width / 2)
-            ZStack {
-                ScaleArc(from: -3, to: 3, sweep: 180).path(in: rect)
-                    .stroke(Theme.track, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                ScaleArc(from: -2, to: 2, sweep: 180).path(in: rect)
-                    .stroke(Theme.accent.opacity(0.34), style: StrokeStyle(lineWidth: width))
-                ScaleArc(from: -1, to: 1, sweep: 180).path(in: rect)
-                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: width))
-                    .shadow(color: Theme.accent.opacity(0.8), radius: 6)
-                if let p = position {
-                    let r = min(rect.width / 2, rect.height)
-                    let a = ScaleArc.angle(p, sweep: 180) * .pi / 180
-                    Circle()
-                        .fill(Color.white)
-                        .overlay(Circle().stroke(Theme.card, lineWidth: 2))
-                        .frame(width: dot * 2, height: dot * 2)
-                        .shadow(color: .white.opacity(0.8), radius: 5)
-                        .position(x: rect.midX + r * cos(a), y: rect.maxY + r * sin(a))
-                }
-            }
-        }
-    }
-}
-
 /// Seven days of load as bars in the charts' pale tone; today, still going, is the bright one.
 struct LoadBars: View {
     let days: [Double?]

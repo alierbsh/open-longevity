@@ -13,7 +13,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(t.subtitle).scaledFont(13, .semibold).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
-                    DesignCard(glow: Theme.accent, glowStrength: 0.22) {
+                    DesignCard {
                         HStack(spacing: 10) {
                             Image(systemName: "lock.iphone").scaledFont(22).foregroundStyle(Theme.accentLight)
                             Text(t.privacyTitle).scaledFont(17, .semibold).foregroundStyle(Theme.label)

@@ -22,8 +22,6 @@ enum Theme {
     /// What the charts draw with: one pale tone for lines, bars and blocks, the newest at full strength and the rest
     /// fainter. No part of the app has a colour of its own; colour says where a value sits against its range.
     static let mark = Color(hex: 0xDCE6E1)
-    static let sleep = mark
-    static let load = mark
     /// The app's green in three weights: the deep tone fills (buttons, switches), the light one draws lines, the
     /// palest is for text.
     static let accent = Color(hex: 0x0C9D49)

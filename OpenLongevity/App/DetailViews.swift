@@ -351,7 +351,7 @@ struct RecoveryDetailView: View {
                         Caption(text: d.nightTitle)
                         Spacer()
                         if d.nightLegend.count == 2 {
-                            Legend(items: [(Theme.label, d.nightLegend[0]), (Theme.sleep.opacity(0.5), d.nightLegend[1])])
+                            Legend(items: [(Theme.label, d.nightLegend[0]), (Theme.mark.opacity(0.5), d.nightLegend[1])])
                         }
                     }
                     Text(night.summary).scaledFont(15).foregroundStyle(Theme.soft).padding(.top, 8)
@@ -449,7 +449,7 @@ struct NightCurveView: View {
                 ForEach(curve.deep.indices, id: \.self) { i in
                     let s = curve.deep[i]
                     let a = min(max(s[0], 0), 1), b = min(max(s[1], 0), 1)
-                    RoundedRectangle(cornerRadius: 3).fill(Theme.sleep.opacity(0.22))
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.mark.opacity(0.22))
                         .frame(width: max((b - a) * w, 1), height: h)
                         .offset(x: a * w)
                 }
@@ -508,7 +508,7 @@ struct EveningChartView: View {
                     Capsule().fill(Theme.label).frame(width: w - 4, height: 2.5).offset(x: 1, y: y(level) - 1.25)
                 }
                 // Sleep begins at the right edge.
-                Rectangle().fill(Theme.sleep.opacity(0.7)).frame(width: 2, height: h).offset(x: w - 1)
+                Rectangle().fill(Theme.mark.opacity(0.7)).frame(width: 2, height: h).offset(x: w - 1)
                 if chart.labels.count == 3 {
                     Text(chart.labels[0]).position(x: 16, y: h + 10)
                     Text(chart.labels[1]).position(x: w / 2, y: h + 10)
@@ -552,10 +552,10 @@ struct BuildUpChart: View {
                         p.addLines(outline)
                         p.closeSubpath()
                     }
-                    .fill(LinearGradient(colors: [Theme.load.opacity(0.16), Theme.load.opacity(0.01)], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [Theme.mark.opacity(0.16), Theme.mark.opacity(0.01)], startPoint: .top, endPoint: .bottom))
                     Path { p in p.addLines(line) }
-                        .stroke(Theme.load, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    Circle().fill(.white).frame(width: 8, height: 8).shadow(color: Theme.load.opacity(0.5), radius: 5)
+                        .stroke(Theme.mark, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    Circle().fill(.white).frame(width: 8, height: 8).shadow(color: Theme.mark.opacity(0.5), radius: 5)
                         .position(last)
                 }
                 if let now = chart.now {
@@ -601,7 +601,7 @@ struct SleepBars: View {
                 ForEach(bars.indices, id: \.self) { i in
                     let v = bars[i] ?? 0
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(i == bars.count - 1 ? Theme.sleep : Theme.sleep.opacity(0.45))
+                        .fill(i == bars.count - 1 ? Theme.mark : Theme.mark.opacity(0.45))
                         .frame(width: slot * 0.56, height: max(v * h, bars[i] == nil ? 0 : 2))
                         .position(x: slot * (Double(i) + 0.5), y: h - max(v * h, 2) / 2)
                     if i < labels.count {
@@ -660,7 +660,7 @@ struct SleepDetailView: View {
                     if d.windowsLegend.count == 2 {
                         HStack(spacing: 12) {
                             HStack(spacing: 5) {
-                                RoundedRectangle(cornerRadius: 3).fill(Theme.sleep.opacity(0.6)).frame(width: 6, height: 12)
+                                RoundedRectangle(cornerRadius: 3).fill(Theme.mark.opacity(0.6)).frame(width: 6, height: 12)
                                 Text(d.windowsLegend[0])
                             }
                             HStack(spacing: 5) {
@@ -924,9 +924,9 @@ struct WindowsChart: View {
                     if let win = windows[i] {
                         let isLast = i == n - 1
                         RoundedRectangle(cornerRadius: 4)
-                            .fill(isLast ? Theme.sleep : Theme.sleep.opacity(0.55))
+                            .fill(isLast ? Theme.mark : Theme.mark.opacity(0.55))
                             .frame(width: max(slot * 0.5, 3), height: max(y(win.to) - y(win.from), 3))
-                            .shadow(color: isLast ? Theme.sleep.opacity(0.45) : .clear, radius: 6)
+                            .shadow(color: isLast ? Theme.mark.opacity(0.45) : .clear, radius: 6)
                             .offset(x: Self.x(i, count: n, width: w) - max(slot * 0.5, 3) / 2, y: y(win.from))
                         if isLast, let last {
                             Text(last).scaledFont(11, .semibold).monospacedDigit().foregroundStyle(Theme.label)
@@ -1050,8 +1050,8 @@ struct RegularityDial: View {
         let newest: Bool
 
         var body: some View {
-            path.stroke(Theme.sleep.opacity(opacity), style: StrokeStyle(lineWidth: newest ? 3.5 : 3, lineCap: .round))
-                .shadow(color: newest ? Theme.sleep.opacity(0.45) : .clear, radius: 6)
+            path.stroke(Theme.mark.opacity(opacity), style: StrokeStyle(lineWidth: newest ? 3.5 : 3, lineCap: .round))
+                .shadow(color: newest ? Theme.mark.opacity(0.45) : .clear, radius: 6)
         }
     }
 
@@ -1147,7 +1147,7 @@ struct LoadDetailView: View {
                         Text(b.title).scaledFont(13).foregroundStyle(Theme.soft)
                         Spacer()
                         if b.legend.count == 2 {
-                            Legend(items: [(Theme.load, b.legend[0]), (Theme.usual.opacity(0.4), b.legend[1])])
+                            Legend(items: [(Theme.mark, b.legend[0]), (Theme.usual.opacity(0.4), b.legend[1])])
                         }
                     }
                     .padding(.top, 10)
@@ -1162,7 +1162,7 @@ struct LoadDetailView: View {
                     Caption(text: d.weekTitle)
                     Spacer()
                     if d.weekLegend.count == 2 {
-                        Legend(items: [(Theme.load, d.weekLegend[0]), (Theme.load.opacity(0.4), d.weekLegend[1])])
+                        Legend(items: [(Theme.mark, d.weekLegend[0]), (Theme.mark.opacity(0.4), d.weekLegend[1])])
                     }
                 }
                 WeekBars(workouts: d.weekWorkouts, outside: d.weekOutside, labels: d.weekLabels, tips: d.weekTips ?? [],
@@ -1230,8 +1230,8 @@ struct WeekBars: View {
                 ForEach(workouts.indices, id: \.self) { i in
                     let a = workouts[i] * h, b = (i < outside.count ? outside[i] : 0) * h
                     VStack(spacing: 2) {
-                        if b > 0 { RoundedRectangle(cornerRadius: 3).fill(Theme.load.opacity(0.4)).frame(height: max(b, 2)) }
-                        if a > 0 { RoundedRectangle(cornerRadius: 3).fill(Theme.load).frame(height: max(a, 2)) }
+                        if b > 0 { RoundedRectangle(cornerRadius: 3).fill(Theme.mark.opacity(0.4)).frame(height: max(b, 2)) }
+                        if a > 0 { RoundedRectangle(cornerRadius: 3).fill(Theme.mark).frame(height: max(a, 2)) }
                     }
                     .frame(width: slot * 0.56, height: h, alignment: .bottom)
                     .position(x: slot * (Double(i) + 0.5), y: h / 2)

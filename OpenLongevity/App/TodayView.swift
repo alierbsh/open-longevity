@@ -208,11 +208,8 @@ struct ZoomLink<Label: View>: View {
     }
 }
 
-/// A design card: rounded, a hairline border, a soft glow from one corner.
+/// A card: the night a shade lighter, rounded, with a hairline round it.
 struct DesignCard<Content: View>: View {
-    var glow: Color?
-    var glowCenter: UnitPoint = .topLeading
-    var glowStrength = 0.22
     var radius: CGFloat = 24
     var padding: EdgeInsets = EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)
     @ViewBuilder let content: () -> Content
@@ -221,7 +218,6 @@ struct DesignCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) { content() }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            // Flat: the night with a hairline round it. (The glow is from the earlier look and no longer drawn.)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Theme.line, lineWidth: 1))
     }
@@ -229,7 +225,7 @@ struct DesignCard<Content: View>: View {
 
 // MARK: - Recovery
 
-/// How the arc is drawn: the usual range solid, a provisional one dashed while it calibrates, nothing without data.
+/// How the usual range is drawn: solid, a provisional one dashed while it calibrates, nothing without data.
 enum ArcStyle {
     case normal, calibrating, empty
 
@@ -242,74 +238,7 @@ enum ArcStyle {
     }
 }
 
-/// The hero's semicircle: the ±2 band faint, the usual range bright, the night as a dot; the word inside. It draws
-/// in from the left when it appears, and the dot slides along it to its place (still with Reduce Motion).
-struct HeroArc: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let position: Double?
-    let word: String
-    let evidence: String
-    let below: String
-    let above: String
-    var style: ArcStyle = .normal
-    @State private var shown = false
-
-    var body: some View {
-        let c = CGPoint(x: 150, y: 150), r: CGFloat = 118
-        let reveal = shown ? 360.0 : 180.0
-        ZStack {
-            ArcShape(from: 180, to: 360, radius: r, center: c, reveal: reveal)
-                .stroke(Color(hex: style == .empty ? 0x1A1D27 : 0x252936), style: StrokeStyle(lineWidth: 16, lineCap: .round))
-            switch style {
-            case .normal:
-                ArcShape(from: RecoveryArc.angle(-2), to: RecoveryArc.angle(2), radius: r, center: c, reveal: reveal)
-                    .stroke(Theme.accent.opacity(0.30), style: StrokeStyle(lineWidth: 16))
-                ArcShape(from: RecoveryArc.angle(-1), to: RecoveryArc.angle(1), radius: r, center: c, reveal: reveal)
-                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 16))
-                    .shadow(color: Theme.accent.opacity(0.7), radius: 8)
-            case .calibrating:
-                // A provisional range: dashed.
-                ArcShape(from: RecoveryArc.angle(-1), to: RecoveryArc.angle(1), radius: r, center: c, reveal: reveal)
-                    .stroke(Theme.accent.opacity(0.85), style: StrokeStyle(lineWidth: 16, dash: [7, 6]))
-            case .empty:
-                ArcShape(from: 180, to: 360, radius: r, center: c, reveal: reveal)
-                    .stroke(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
-            }
-            if let p = position {
-                let a = shown ? RecoveryArc.angle(p) : 180
-                let provisional = style == .calibrating
-                DotOnArc(angle: a, radius: r, center: c, size: provisional ? 11 : 13)
-                    .fill(Theme.card)
-                DotOnArc(angle: a, radius: r, center: c, size: provisional ? 8 : 9)
-                    .fill(Color.white.opacity(provisional ? 0.85 : 1))
-                    .shadow(color: .white.opacity(provisional ? 0.3 : 0.55), radius: 10)
-            }
-            Text(word)
-                .scaledFont(style == .normal ? 34 : 23, .heavy)
-                .tracking(-0.8)
-                .foregroundStyle(Theme.label)
-                .lineLimit(1).minimumScaleFactor(0.5)
-                .frame(width: 200)
-                .position(x: 150, y: 110)
-            Text(evidence)
-                .scaledFont(13, .semibold)
-                .foregroundStyle(Theme.secondary)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .frame(width: 220)
-                .position(x: 150, y: 143)
-            Text(below).scaledFont(11, .semibold).foregroundStyle(Theme.secondary).position(x: 34, y: 167)
-            Text(above).scaledFont(11, .semibold).foregroundStyle(Theme.secondary).position(x: 266, y: 167)
-        }
-        // The drawing keeps its size; its words grow only so far.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.8), value: shown)
-        .animation(reduceMotion ? nil : .spring(duration: 0.7, bounce: 0.25), value: position)
-        .onAppear { shown = true }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// The arc's geometry, shared by the onboarding and widgets: −3 on the left, +3 on the right.
+/// The arc's geometry on the onboarding pages: −3 on the left, +3 on the right.
 struct RecoveryArc {
     static func angle(_ p: Double) -> Double { 180 + (min(max(p, -3), 3) + 3) / 6 * 180 }
 }
@@ -330,23 +259,6 @@ struct ArcShape: Shape {
         guard end > from else { return p }
         p.addArc(center: center, radius: radius, startAngle: .degrees(from), endAngle: .degrees(end), clockwise: false)
         return p
-    }
-}
-
-/// A dot on the arc at `angle` degrees: it moves along the arc, not across it, when the angle animates.
-struct DotOnArc: Shape {
-    var angle: Double
-    let radius: CGFloat, center: CGPoint, size: CGFloat
-
-    var animatableData: Double {
-        get { angle }
-        set { angle = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        let a = angle * .pi / 180
-        let x = center.x + radius * cos(a), y = center.y + radius * sin(a)
-        return Path(ellipseIn: CGRect(x: x - size, y: y - size, width: 2 * size, height: 2 * size))
     }
 }
 

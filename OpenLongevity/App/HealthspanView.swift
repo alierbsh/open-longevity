@@ -79,7 +79,7 @@ private struct Hero: View {
     let page: HealthspanPage
 
     var body: some View {
-        Card(glow: Theme.accent) {
+        Card {
             Caption(text: page.heading)
             if let value = page.value {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {

@@ -7,12 +7,11 @@ struct ScreenBackground: View {
     }
 }
 
+/// A card whose content is spaced out: the night a shade lighter, rounded, with a hairline round it.
 struct Card<Content: View>: View {
-    var glow: Color?
     let content: Content
 
-    init(glow: Color? = nil, @ViewBuilder _ content: () -> Content) {
-        self.glow = glow
+    init(@ViewBuilder _ content: () -> Content) {
         self.content = content()
     }
 
@@ -20,7 +19,6 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            // Flat: the night with a hairline round it. (`glow` is from the earlier look and no longer drawn.)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Theme.line, lineWidth: 1))
     }
