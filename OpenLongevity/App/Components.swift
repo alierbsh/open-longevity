@@ -20,16 +20,8 @@ struct Card<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .background {
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .fill(Theme.card)
-                    .overlay {
-                        if let glow {
-                            RadialGradient(colors: [glow.opacity(0.28), .clear], center: .topLeading, startRadius: 0, endRadius: 260)
-                                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        }
-                    }
-            }
+            // Flat: the night with a hairline round it. (`glow` is from the earlier look and no longer drawn.)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Theme.line, lineWidth: 1))
     }
 }
@@ -38,11 +30,8 @@ struct Caption: View {
     let text: String
 
     var body: some View {
-        // Uppercase by the app's language: Turkish "i" becomes "İ".
-        Text(text.uppercased(with: Locale(identifier: AppModel.shared.lang.rawValue)))
-            .scaledFont(11, .bold)
-            .kerning(0.7)
-            .foregroundStyle(Theme.secondary)
+        // A small line saying what the card is about, as written.
+        Text(text).scaledFont(13).foregroundStyle(Theme.secondary)
     }
 }
 
@@ -102,7 +91,7 @@ struct BigNumber: View {
 
     var body: some View {
         Text(text)
-            .scaledFont(size, .heavy)
+            .scaledFont(size, .light)
             .monospacedDigit()
             .foregroundStyle(color)
     }

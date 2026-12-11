@@ -143,7 +143,7 @@ struct MetricChips: View {
                 ForEach(names.indices, id: \.self) { i in
                     Button { withAnimation(.easeInOut(duration: 0.2)) { selected = i } } label: {
                         Text(names[i])
-                            .scaledFont(13, .bold)
+                            .scaledFont(13, .semibold)
                             .foregroundStyle(i == selected ? Theme.label : Theme.secondary)
                             .padding(.horizontal, 14)
                             .frame(minHeight: 40)
@@ -167,7 +167,7 @@ struct PeriodPicker: View {
             ForEach(labels.indices, id: \.self) { i in
                 Button { withAnimation(.easeInOut(duration: 0.2)) { selected = i } } label: {
                     Text(labels[i])
-                        .scaledFont(13, .bold)
+                        .scaledFont(13, .semibold)
                         .foregroundStyle(i == selected ? Theme.label : Theme.secondary)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 40)
@@ -192,12 +192,12 @@ struct ChangesCard: View {
                 let c = page.changes[i]
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.up.right")
-                        .scaledFont(14, .bold)
+                        .scaledFont(14, .semibold)
                         .foregroundStyle(c.favorable ? Theme.healthspan : Theme.attentionText)
                         .frame(width: 34, height: 34)
                         .background((c.favorable ? Theme.accent : Theme.attention).opacity(c.favorable ? 0.18 : 0.16), in: Circle())
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(c.title).scaledFont(15, .bold).foregroundStyle(Theme.label)
+                        Text(c.title).scaledFont(15, .semibold).foregroundStyle(Theme.label)
                         Text(c.detail).scaledFont(13).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
@@ -220,13 +220,13 @@ struct EffectsCard: View {
                 Spacer()
                 Text(page.better)
             }
-            .scaledFont(11, .bold).foregroundStyle(Theme.secondary)
+            .scaledFont(11, .semibold).foregroundStyle(Theme.secondary)
             ForEach(page.effects.indices, id: \.self) { i in
                 let e = page.effects[i]
                 if i > 0 { Divider().overlay(Color.white.opacity(0.06)) }
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(e.title).scaledFont(13, .bold).foregroundStyle(e.clear ? Theme.label : Theme.secondary)
+                        Text(e.title).scaledFont(13, .semibold).foregroundStyle(e.clear ? Theme.label : Theme.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Text(e.detail).scaledFont(11).monospacedDigit().foregroundStyle(Theme.secondary)
                     }

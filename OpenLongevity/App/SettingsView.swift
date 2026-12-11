@@ -16,7 +16,7 @@ struct SettingsView: View {
                     DesignCard(glow: Theme.accent, glowStrength: 0.22) {
                         HStack(spacing: 10) {
                             Image(systemName: "lock.iphone").scaledFont(22).foregroundStyle(Theme.accentLight)
-                            Text(t.privacyTitle).scaledFont(17, .bold).foregroundStyle(Theme.label)
+                            Text(t.privacyTitle).scaledFont(17, .semibold).foregroundStyle(Theme.label)
                         }
                         Text(t.privacy).scaledFont(14).foregroundStyle(Theme.soft).padding(.top, 8)
                             .fixedSize(horizontal: false, vertical: true)
@@ -130,7 +130,7 @@ struct SettingsRow: View {
                 Text(title).scaledFont(16).foregroundStyle(Theme.label)
                 Spacer()
                 if let value { Text(value).scaledFont(15).foregroundStyle(Theme.secondary) }
-                Image(systemName: "chevron.right").scaledFont(12, .bold).foregroundStyle(Theme.secondary)
+                Image(systemName: "chevron.right").scaledFont(12, .semibold).foregroundStyle(Theme.secondary)
             }
             .padding(.vertical, 11)
             .contentShape(Rectangle())

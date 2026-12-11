@@ -221,17 +221,8 @@ struct DesignCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) { content() }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Theme.card)
-                    .overlay {
-                        if let glow {
-                            RadialGradient(colors: [glow.opacity(glowStrength), glow.opacity(0)], center: glowCenter,
-                                           startRadius: 0, endRadius: 240)
-                                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-                        }
-                    }
-            }
+            // Flat: the night with a hairline round it. (The glow is from the earlier look and no longer drawn.)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Theme.line, lineWidth: 1))
     }
 }
@@ -369,15 +360,15 @@ struct CalibrationDots: View {
             HStack(spacing: 4) {
                 ForEach(0..<14, id: \.self) { i in
                     Circle()
-                        .fill(i < done ? Theme.accent : Color.clear)
-                        .overlay(Circle().stroke(i < done ? Theme.accent : Color.white.opacity(0.18), lineWidth: 1.5))
+                        .fill(i < done ? Theme.usual : Color.clear)
+                        .overlay(Circle().stroke(i < done ? Theme.usual : Color.white.opacity(0.18), lineWidth: 1.5))
                         .frame(width: 10, height: 10)
                 }
             }
             .accessibilityHidden(true)
             Spacer()
             if let text {
-                Text(text).scaledFont(12, .bold).monospacedDigit().foregroundStyle(Theme.label)
+                Text(text).scaledFont(12).monospacedDigit().foregroundStyle(Theme.label)
             }
         }
     }
@@ -441,10 +432,10 @@ struct StagesBar: View {
 
     static func color(_ s: RawData.Stage) -> Color {
         switch s {
-        case .deep: return Theme.sleep
-        case .rem: return Color(hex: 0x7FD0DC)
-        case .awake: return Color(hex: 0x5B6070)
-        default: return Theme.sleep.opacity(0.6)
+        case .deep: return Theme.mark
+        case .rem: return Theme.mark.opacity(0.30)
+        case .awake: return Theme.above.opacity(0.9)
+        default: return Theme.mark.opacity(0.58)
         }
     }
 }
@@ -461,7 +452,7 @@ struct DayCardView: View {
                 Caption(text: card.caption)
                 Spacer()
                 if !calm {
-                    Text(card.value).scaledFont(12, .semibold).monospacedDigit().foregroundStyle(Theme.secondary)
+                    Text(card.value).scaledFont(13).monospacedDigit().foregroundStyle(Theme.secondary)
                         .contentTransition(.numericText())
                 }
             }
@@ -503,20 +494,20 @@ struct DayChartView: View {
                         p.addLines(run.map { CGPoint(x: x($0.hour), y: y($0.high)) } + run.reversed().map { CGPoint(x: x($0.hour), y: y($0.low)) })
                         p.closeSubpath()
                     }
-                    .fill(Theme.accent.opacity(0.20))
+                    .fill(Theme.usual.opacity(0.22))
                 }
                 ForEach(chart.workouts.indices, id: \.self) { i in
                     let s = chart.workouts[i]
                     RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.06))
                         .frame(width: max(x(s.to) - x(s.from), 2), height: plot)
                         .offset(x: x(s.from))
-                    Text(chart.workoutLabel).scaledFont(10, .semibold).foregroundStyle(Theme.secondary)
+                    Text(chart.workoutLabel).scaledFont(10).foregroundStyle(Theme.secondary)
                         .fixedSize()
                         .position(x: (x(s.from) + x(s.to)) / 2, y: plot + 8)
                 }
                 ForEach(chart.above.indices, id: \.self) { i in
                     let s = chart.above[i]
-                    RoundedRectangle(cornerRadius: 6).fill(Theme.attention.opacity(0.16))
+                    RoundedRectangle(cornerRadius: 6).fill(Theme.above.opacity(0.16))
                         .frame(width: max(x(s.to) - x(s.from), 2), height: plot)
                         .offset(x: x(s.from))
                 }
@@ -526,8 +517,8 @@ struct DayChartView: View {
                         .stroke(Theme.label, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                     ForEach(run.indices, id: \.self) { k in
                         if chart.above.contains(where: { $0.from <= run[k].hour && run[k].hour <= $0.to }) {
-                            Circle().fill(Theme.attention).frame(width: 7, height: 7)
-                                .shadow(color: Theme.attention.opacity(0.8), radius: 4)
+                            Circle().fill(Theme.above).frame(width: 7, height: 7)
+                                .shadow(color: Theme.above.opacity(0.6), radius: 4)
                                 .position(x: x(run[k].hour), y: y(run[k].value))
                         }
                     }
@@ -611,8 +602,8 @@ struct NightCardView: View {
                 Caption(text: card.caption)
                 Spacer()
                 Text(card.summary)
-                    .scaledFont(12, .bold)
-                    .foregroundStyle(card.attention ? Theme.attentionText : Theme.healthspan)
+                    .scaledFont(13)
+                    .foregroundStyle(card.attention ? Theme.above : Theme.usual)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             LazyVGrid(columns: flexibleColumns(3, spacing: 8, typeSize), spacing: 8) {
@@ -641,17 +632,17 @@ struct VitalTileView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(tile.label).scaledFont(11, .semibold).foregroundStyle(Theme.secondary).lineLimit(1)
+            Text(tile.label).scaledFont(12).foregroundStyle(Theme.secondary).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 if calm {
                     Text(usual.map { $0 ? (model.tr ? "Alışılmış" : "Usual") : (model.tr ? "Dışarıda" : "Outside") } ?? "–")
-                        .scaledFont(14, .bold).foregroundStyle(usual == false ? Theme.attentionText : Theme.label)
+                        .scaledFont(15).foregroundStyle(usual == false ? Theme.above : Theme.label)
                         .lineLimit(1).minimumScaleFactor(0.7)
                 } else {
-                    Text(tile.value ?? "–").scaledFont(16, .bold).monospacedDigit().foregroundStyle(Theme.label)
+                    Text(tile.value ?? "–").scaledFont(19, .light).monospacedDigit().foregroundStyle(Theme.label)
                         .contentTransition(.numericText())
                     if !tile.unit.isEmpty {
-                        Text(tile.unit).scaledFont(10, .semibold).foregroundStyle(Theme.secondary).lineLimit(1)
+                        Text(tile.unit).scaledFont(10).foregroundStyle(Theme.secondary).lineLimit(1)
                     }
                 }
             }
@@ -685,7 +676,7 @@ struct Sparkline: View {
             let y = { (v: Double) in 3 + (1 - v) * (h - 6) }
             ZStack(alignment: .topLeading) {
                 if let lo = bandLow, let hi = bandHigh {
-                    RoundedRectangle(cornerRadius: 3).fill(Theme.accent.opacity(0.22))
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.usual.opacity(0.24))
                         .frame(width: w, height: max(y(lo) - y(hi), 2))
                         .offset(y: y(hi))
                 }

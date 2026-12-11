@@ -36,7 +36,7 @@ struct HealthspanView: View {
                             let favorable = page.directionFavorable ?? true
                             let tint = favorable ? Theme.accent : Theme.attention
                             Text(direction)
-                                .font(.caption.weight(.heavy))
+                                .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(tint.opacity(0.18), in: Capsule())
@@ -84,7 +84,7 @@ private struct Hero: View {
             if let value = page.value {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     BigNumber(text: value, size: 60)
-                    Text(page.label ?? "").font(.title3.weight(.heavy)).foregroundStyle(Theme.label)
+                    Text(page.label ?? "").font(.title3.weight(.semibold)).foregroundStyle(Theme.label)
                 }
                 if let range = page.range {
                     Text(range).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.soft)
@@ -225,9 +225,9 @@ private struct ContributionRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline) {
-                Text(c.name).font(.subheadline.weight(.bold)).foregroundStyle(c.years == nil ? Theme.secondary : Theme.label)
+                Text(c.name).font(.subheadline.weight(.semibold)).foregroundStyle(c.years == nil ? Theme.secondary : Theme.label)
                 Spacer(minLength: 8)
-                Text(c.text).font(.subheadline.weight(.heavy)).monospacedDigit().foregroundStyle(color)
+                Text(c.text).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(color)
             }
             ContributionBar(years: c.years, span: span).accessibilityHidden(true)
             if let d = c.definition {
@@ -297,8 +297,8 @@ private struct ChangeCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             BigNumber(text: card.value, size: 28, color: Theme.accentText)
-            Text(card.label).font(.caption.weight(.bold)).foregroundStyle(Theme.secondary)
-            Text(card.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.label).padding(.top, 6)
+            Text(card.label).font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
+            Text(card.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.label).padding(.top, 6)
                 .fixedSize(horizontal: false, vertical: true)
             Text(card.detail).font(.caption).foregroundStyle(Theme.secondary)
         }

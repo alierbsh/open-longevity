@@ -19,13 +19,16 @@ enum Theme {
     static let usual = Color(hex: 0x52D695)
     static let above = Color(hex: 0xF5A742)
     static let below = Color(hex: 0x6E9FFF)
-    /// Recovery and Healthspan: green. The deep tone fills, the light one draws lines, the palest is for text.
-    /// Chosen to stay apart from sleep, load and attention for colour-blind eyes too.
+    /// What the charts draw with: one pale tone for lines, bars and blocks, the newest at full strength and the rest
+    /// fainter. No part of the app has a colour of its own; colour says where a value sits against its range.
+    static let mark = Color(hex: 0xDCE6E1)
+    static let sleep = mark
+    static let load = mark
+    /// The app's green in three weights: the deep tone fills (buttons, switches), the light one draws lines, the
+    /// palest is for text.
     static let accent = Color(hex: 0x0C9D49)
     static let accentLight = Color(hex: 0x4FDC93)
     static let accentText = Color(hex: 0xB8EDCD)
-    static let sleep = Color(hex: 0x16AFC5)
-    static let load = Color(hex: 0x3D7BFF)
     /// Healthspan's light green (onboarding, the line on the welcome picture).
     static let healthspan = Color(hex: 0x94E6B7)
     /// Attention: always next to a label or mark, never alone.
