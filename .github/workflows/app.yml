@@ -25,6 +25,9 @@ jobs:
           ls -d /Applications/Xcode*.app
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           xcodebuild -version
+      # Scene.metal needs the Metal compiler, which Xcode 26 downloads as a component of its own.
+      - name: Metal toolchain
+        run: xcodebuild -downloadComponent MetalToolchain
       - name: XcodeGen
         run: brew install xcodegen
       - name: Generate the project
