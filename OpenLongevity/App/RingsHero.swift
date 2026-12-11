@@ -25,7 +25,8 @@ struct RingsHero: View {
         let target = rings.body.map { min(max($0 + shift, 1), rings.outer) }
         let w = Double(size.width), h = Double(size.height)
         let cx = w / 2, cy = h - 312
-        let radius = max(min(w / 2 - 24, cy - 104), 40)
+        // Room above the arcs for the glass and, over it, the tab's name.
+        let radius = max(min(w / 2 - 24, cy - 128), 40)
         let paused = !onScreen || scenePhase != .active || (reduceMotion && motion.settled(target))
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: paused)) { timeline in
             let f = motion.frame(now: timeline.date, target: target, still: reduceMotion)

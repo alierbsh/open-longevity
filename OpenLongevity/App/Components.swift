@@ -223,8 +223,9 @@ struct Screen<Content: View>: View {
                 // Rows scrolling up under the clock fade into the night first.
                 .overlay(alignment: .top) {
                     if hero != nil {
-                        LinearGradient(colors: [Theme.night, Theme.night.opacity(0)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: top + 14)
+                        LinearGradient(stops: [.init(color: Theme.night, location: 0), .init(color: Theme.night.opacity(0.88), location: 0.6),
+                                               .init(color: Theme.night.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: top + 4)
                             .ignoresSafeArea(edges: .top)
                             .allowsHitTesting(false)
                     }
@@ -292,34 +293,5 @@ struct Screen<Content: View>: View {
         .padding(.horizontal, overScene ? 20 : 4)
         .padding(.top, overScene ? 0 : 10)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-}
-
-/// The day pill (design): the previous day, back to today, the next day.
-struct DayPill: View {
-    @EnvironmentObject var model: AppModel
-
-    var body: some View {
-        HStack(spacing: 0) {
-            Button { model.step(-1) } label: {
-                Image(systemName: "chevron.left").scaledFont(15, .semibold).frame(width: 38, height: 40)
-            }
-            .disabled(!model.canGoBack)
-            .accessibilityLabel(model.tr ? "Önceki gün" : "Previous day")
-            if model.shownDay != nil {
-                Button { model.showDay(nil) } label: {
-                    Text(model.tr ? "Bugün" : "Today").scaledFont(13, .bold).padding(.horizontal, 4).frame(height: 40)
-                }
-                .accessibilityLabel(model.tr ? "Bugüne dön" : "Back to today")
-            }
-            Button { model.step(1) } label: {
-                Image(systemName: "chevron.right").scaledFont(15, .semibold).frame(width: 38, height: 40)
-            }
-            .disabled(!model.canGoForward)
-            .accessibilityLabel(model.tr ? "Sonraki gün" : "Next day")
-        }
-        .foregroundStyle(Theme.label)
-        .glassEffect(.regular.interactive(), in: Capsule())
-        .animation(.snappy, value: model.shownDay == nil)
     }
 }
