@@ -187,6 +187,7 @@ struct TodayWidgetView: View {
                 .font(.system(size: 19, design: .serif))
                 .foregroundStyle(Theme.label)
                 .lineLimit(2).minimumScaleFactor(0.7)
+                .layoutPriority(1)
                 .privacySensitive()
             Spacer(minLength: 6)
             VStack(spacing: 5) {
@@ -216,6 +217,7 @@ struct TodayWidgetView: View {
                     .font(.system(size: 22, design: .serif))
                     .foregroundStyle(Theme.label)
                     .lineLimit(3).minimumScaleFactor(0.7)
+                    .layoutPriority(1)
                     .privacySensitive()
                 Spacer(minLength: 4)
                 Text(g?.updatedText(now: now, lang) ?? " ")

@@ -214,34 +214,51 @@ struct HorizonGlance: View {
         Canvas { context, size in
             let n = trail.count, w = Double(size.width), h = Double(size.height)
             let centre = h * 0.5, half = h * 0.17
-            // The band: brightest along its middle, its two edges clear, a little of its light spilling past them.
-            let reach = half * 2.4, edge = (reach - half) / (reach * 2)
+            // The band as light: brightest along its middle, soft at its two edges, a little spilling past them.
+            let reach = half * 2.2
+            func place(_ fromMiddle: Double) -> Double { 0.5 + fromMiddle / (reach * 2) }
             let light = Gradient(stops: [
                 .init(color: tint.opacity(0), location: 0),
-                .init(color: tint.opacity(0.10), location: edge - 0.005),
-                .init(color: tint.opacity(0.30), location: edge),
-                .init(color: tint.opacity(0.42), location: 0.5),
-                .init(color: tint.opacity(0.30), location: 1 - edge),
-                .init(color: tint.opacity(0.10), location: 1 - edge + 0.005),
+                .init(color: tint.opacity(0.07), location: place(-half * 1.25)),
+                .init(color: tint.opacity(0.25), location: place(-half * 0.9)),
+                .init(color: tint.opacity(0.36), location: 0.5),
+                .init(color: tint.opacity(0.25), location: place(half * 0.9)),
+                .init(color: tint.opacity(0.07), location: place(half * 1.25)),
                 .init(color: tint.opacity(0), location: 1),
             ])
             context.fill(Path(CGRect(x: 0, y: centre - reach, width: w, height: reach * 2)),
                          with: .linearGradient(light, startPoint: CGPoint(x: 0, y: centre - reach), endPoint: CGPoint(x: 0, y: centre + reach)))
             guard n > 0 else { return }
-            func x(_ i: Int) -> Double { n > 1 ? 6 + (w - 18) * Double(i) / Double(n - 1) : w - 12 }
+            func x(_ i: Int) -> Double { n > 1 ? 6 + (w - 20) * Double(i) / Double(n - 1) : w - 14 }
             func y(_ p: Double) -> Double { centre - min(max(p, -2.6), 2.6) * half }
-            var path = Path(), drawing = false
+            // The nights as one smooth line; a night without a place breaks it.
+            var runs: [[CGPoint]] = [[]]
             for (i, p) in trail.enumerated() {
-                guard let p else { drawing = false; continue }
-                let point = CGPoint(x: x(i), y: y(p))
-                if drawing { path.addLine(to: point) } else { path.move(to: point); drawing = true }
+                if let p {
+                    runs[runs.count - 1].append(CGPoint(x: x(i), y: y(p)))
+                } else if !runs[runs.count - 1].isEmpty {
+                    runs.append([])
+                }
             }
-            context.stroke(path, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            var path = Path()
+            for run in runs where run.count > 1 {
+                path.move(to: run[0])
+                for i in 0..<(run.count - 1) {
+                    let p0 = run[max(i - 1, 0)], p1 = run[i], p2 = run[i + 1], p3 = run[min(i + 2, run.count - 1)]
+                    path.addCurve(to: p2,
+                                  control1: CGPoint(x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6),
+                                  control2: CGPoint(x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6))
+                }
+            }
+            context.stroke(path, with: .color(.white.opacity(0.88)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             for (i, p) in trail.enumerated() {
                 guard let p else { continue }
                 let newest = i == n - 1, r = newest ? 3.5 : 1.5
                 if newest {
-                    context.fill(Path(ellipseIn: CGRect(x: x(i) - 9, y: y(p) - 9, width: 18, height: 18)), with: .color(.white.opacity(0.16)))
+                    // The glass on last night, as a ring.
+                    let lens = Path(ellipseIn: CGRect(x: x(i) - 10, y: y(p) - 10, width: 20, height: 20))
+                    context.fill(lens, with: .color(.white.opacity(0.14)))
+                    context.stroke(lens, with: .color(.white.opacity(0.55)), lineWidth: 1)
                 }
                 context.fill(Path(ellipseIn: CGRect(x: x(i) - r, y: y(p) - r, width: r * 2, height: r * 2)), with: .color(.white.opacity(newest ? 1 : 0.6)))
             }

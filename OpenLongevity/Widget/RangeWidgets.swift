@@ -166,6 +166,8 @@ struct HorizonWidgetView: View {
                     ForEach(g?.marks ?? [], id: \.kind) { MarkRow(mark: $0, lang: lang, compact: true) }
                 }
                 .padding(.top, 14)
+                // The rows keep their size; the picture above gives way.
+                .layoutPriority(1)
             }
             .padding(16)
             .privacySensitive()
