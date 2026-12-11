@@ -56,7 +56,8 @@ public enum BeatSeries {
     /// The engine's HRV window from Apple's SDNN sample (its local wall-clock start and end) and its beat series.
     public static func window(start: Int, end: Int, sdnn: Double?, beats: [Beat]) -> RawData.HRVWindow {
         let m = measure(beats)
-        return RawData.HRVWindow(start: start, end: end, lnRMSSD: m.rmssd.map { Foundation.log($0) },
+        // A perfectly even series (a pacemaker's, say) has no successive differences: its RMSSD is 0, its log -inf.
+        return RawData.HRVWindow(start: start, end: end, lnRMSSD: m.rmssd.flatMap { $0 > 0 ? Foundation.log($0) : nil },
                              hr: m.meanRR.map { 60_000 / $0 }, sdnn: sdnn)
     }
 }

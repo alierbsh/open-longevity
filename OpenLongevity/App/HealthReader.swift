@@ -90,7 +90,8 @@ final class HealthReader: @unchecked Sendable {
         r.workouts = r.workouts.sorted { $0.start < $1.start }.filter { seen.insert("\($0.start)-\($0.end)-\($0.activity)").inserted }
         let seconds = (clock.now - began).components.seconds
         log.notice("read \(days.count) days in \(seconds) s: \(r.heartRate.count) heart rate, \(r.hrv.count) HRV, \(r.workouts.count) workouts")
-        return r
+        // Any app the person allows can write to Health: what cannot be a measurement stops here.
+        return r.sanitized()
     }
 
     /// One month of every stream, as a part of a history of `count` days.

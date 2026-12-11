@@ -10,9 +10,17 @@ public enum Language: String, CaseIterable, Sendable, Codable {
 public enum Format {
     static let minus = "\u{2212}"
 
+    /// What a value that cannot be written shows (not finite, or too large for a whole number): never a crash.
+    public static let missing = "–"
+
+    /// Largest magnitude written as a number; whole-number conversions of anything larger would trap.
+    static let largest = 1e15
+
     /// `decimals` places, rounded half away from zero; `signed` writes a plus sign before positives.
     public static func number(_ x: Double, decimals: Int = 0, signed: Bool = false, _ lang: Language) -> String {
-        let scale = pow(10, Double(decimals))
+        let places = min(max(decimals, 0), 6)
+        let scale = pow(10, Double(places))
+        guard x.isFinite, abs(x) * scale < largest else { return missing }
         let rounded = (abs(x) * scale).rounded(.toNearestOrAwayFromZero)
         let whole = Int(rounded / scale)
         let fraction = Int(rounded.truncatingRemainder(dividingBy: scale))
@@ -25,9 +33,9 @@ public enum Format {
             }
             digits = String(grouped.reversed())
         }
-        if decimals > 0 {
+        if places > 0 {
             let f = String(fraction)
-            digits += (lang == .tr ? "," : ".") + String(repeating: "0", count: decimals - f.count) + f
+            digits += (lang == .tr ? "," : ".") + String(repeating: "0", count: max(places - f.count, 0)) + f
         }
         let zero = rounded == 0
         if x < 0 && !zero { return minus + digits }
@@ -42,6 +50,7 @@ public enum Format {
 
     /// 425 → "7 sa 05 dk" / "7 h 05 min"; under an hour "15 dk" / "15 min"; whole hours "7 sa" / "7 h".
     public static func duration(minutes: Double, _ lang: Language) -> String {
+        guard minutes.isFinite, abs(minutes) < largest else { return missing }
         let total = Int(minutes.rounded(.toNearestOrAwayFromZero))
         let h = total / 60, m = total % 60
         let (hu, mu) = lang == .tr ? ("sa", "dk") : ("h", "min")
@@ -52,6 +61,7 @@ public enum Format {
 
     /// 440 → "7:20" (a typical length, not a clock).
     public static func hoursMinutes(_ minutes: Double) -> String {
+        guard minutes.isFinite, abs(minutes) < largest else { return missing }
         let total = Int(minutes.rounded(.toNearestOrAwayFromZero))
         return "\(total / 60):\(total % 60 < 10 ? "0" : "")\(total % 60)"
     }

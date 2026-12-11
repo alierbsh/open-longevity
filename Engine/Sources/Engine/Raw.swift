@@ -100,6 +100,58 @@ public struct RawData: Sendable {
     }
 }
 
+/// Any app the person allows can write to Health, and a degenerate beat series makes a logarithm of zero. What
+/// cannot be a measurement of a living person is dropped where the samples come in, before it reaches a
+/// baseline, the saved ledger or a screen: values that are not finite, outside wide physiological bounds, or
+/// spans that run backwards or for days. The bounds are far wider than anything the engine's own rules keep.
+public extension RawData {
+    static let heartRateBounds = 20.0...300.0
+    static let lnRMSSDBounds = 0.0...7.0
+    static let sdnnBounds = 0.0...1000.0
+    static let respiratoryBounds = 2.0...80.0
+    /// A fraction, as Health gives it in percent units.
+    static let spo2Bounds = 0.5...1.0
+    /// Degrees Celsius: Health's sleeping wrist temperature, or a deviation from it.
+    static let wristTemperatureBounds = -10.0...50.0
+    static let vo2MaxBounds = 5.0...100.0
+    static let bodyMassBounds = 20.0...500.0
+    static let dailyStepsBounds = 0.0...200_000.0
+    static let stepRecordBounds = 0.0...100_000.0
+    /// Sleep segments and workouts longer than this are not one night or one session.
+    static let longestSpan = 48 * 3600
+
+    func sanitized() -> RawData {
+        func ok(_ x: Double, _ bounds: ClosedRange<Double>) -> Bool { x.isFinite && bounds.contains(x) }
+        func keep(_ x: Double?, _ bounds: ClosedRange<Double>) -> Double? { x.flatMap { ok($0, bounds) ? $0 : nil } }
+        func span(_ start: Int, _ end: Int) -> Bool { end >= start && end - start <= Self.longestSpan }
+        var r = self
+        r.sleep = sleep.filter { span($0.start, $0.end) }
+        r.heartRate = heartRate.filter { ok($0.bpm, Self.heartRateBounds) }
+        r.hrv = hrv.compactMap { w in
+            guard w.end >= w.start else { return nil }
+            return HRVWindow(start: w.start, end: w.end, lnRMSSD: keep(w.lnRMSSD, Self.lnRMSSDBounds),
+                             hr: keep(w.hr, Self.heartRateBounds), sdnn: keep(w.sdnn, Self.sdnnBounds))
+        }
+        r.respiratory = respiratory.filter { ok($0.value, Self.respiratoryBounds) }
+        r.spo2 = spo2.filter { ok($0.value, Self.spo2Bounds) }
+        r.wristTemperature = wristTemperature.filter { ok($0.value, Self.wristTemperatureBounds) }
+        r.restingHeartRate = restingHeartRate.filter { ok($0.value, Self.heartRateBounds) }
+        r.vo2Max = vo2Max.filter { ok($0.value, Self.vo2MaxBounds) }
+        r.bodyMass = bodyMass.filter { ok($0.value, Self.bodyMassBounds) }
+        r.dailySteps = dailySteps.map { keep($0, Self.dailyStepsBounds) }
+        r.intradaySteps = intradaySteps.filter { span($0.start, $0.end) && ok($0.value, Self.stepRecordBounds) }
+        r.workouts = workouts.compactMap { w in
+            guard span(w.start, w.end) else { return nil }
+            var w = w
+            w.minutes = keep(w.minutes, 0...Double(Self.longestSpan / 60))
+            w.hrAvg = keep(w.hrAvg, Self.heartRateBounds)
+            w.hrMax = keep(w.hrMax, Self.heartRateBounds)
+            return w
+        }
+        return r
+    }
+}
+
 /// Binary searches over sorted arrays, matching NumPy's searchsorted.
 enum Search {
     /// First index with a[i] >= x ("left") or a[i] > x ("right").

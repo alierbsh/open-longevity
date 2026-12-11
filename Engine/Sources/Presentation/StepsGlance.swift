@@ -20,6 +20,8 @@ public struct StepsGlance: Sendable, Codable, Equatable {
     /// `hours`: hourly step sums, oldest first: 24 for each of the previous days, then today's hours up to and
     /// including the current one (nil: nothing recorded). `now`: wall-clock seconds of the reading.
     public init(hours: [Double?], now: Int) {
+        // Only counts a phone could make; anything else (not finite, negative, absurd) is no reading.
+        let hours = hours.map { h in h.flatMap { $0.isFinite && $0 >= 0 && $0 <= 100_000 ? $0 : nil } }
         read = now
         let second = ((now % 86_400) + 86_400) % 86_400
         let hour = second / 3600, fraction = Double(second % 3600) / 3600
