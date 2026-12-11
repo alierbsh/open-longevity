@@ -217,6 +217,8 @@ struct Screen<Content: View>: View {
             // The README's pictures: a page over Today, or a tab's lower cards.
             if days, let kind = ScreenshotMode.detail, path.isEmpty { path.append(PlainDetail(kind: kind)) }
             if ScreenshotMode.detail == nil, let y = ScreenshotMode.scroll {
+                // After the sample person is worked out: before that the page is too short to scroll.
+                while model.board == nil && !Task.isCancelled { try? await Task.sleep(for: .seconds(0.5)) }
                 try? await Task.sleep(for: .seconds(1.5))
                 position.scrollTo(y: y)
             }
