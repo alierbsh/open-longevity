@@ -1189,11 +1189,12 @@ struct WeekBars: View {
     }
 }
 
-/// Minutes in the watch's five heart-rate zones.
+/// Minutes in the watch's five heart-rate zones: Load's blue from dark to light, one hue, so the order reads
+/// without a legend and no zone borrows another part's colour.
 struct ZonesBar: View {
     @EnvironmentObject var model: AppModel
     let minutes: [Double]
-    static let colors = [Color(hex: 0x3A4255), Color(hex: 0x2F5FC4), Theme.load, Theme.accent, Theme.healthspan]
+    static let colors = [Color(hex: 0x2B4C8F), Color(hex: 0x3561C7), Theme.load, Color(hex: 0x7EA6FF), Color(hex: 0xC5D6FF)]
 
     var body: some View {
         GeometryReader { g in
