@@ -256,10 +256,11 @@ struct Screen<Content: View>: View {
                     }
                 } else {
                     if let subtitle {
-                        Text(subtitle).scaledFont(13, .semibold).monospacedDigit().foregroundStyle(Theme.secondary)
+                        Text(subtitle).scaledFont(13).monospacedDigit().foregroundStyle(Theme.secondary)
                             .contentTransition(.numericText())
                     }
-                    Text(title).scaledFont(34, .heavy).foregroundStyle(Theme.label)
+                    // Without a scene (while the page is still being worked out): the title as the pages write theirs.
+                    Text(title).scaledFont(34, design: .serif).foregroundStyle(Theme.label)
                         .contentTransition(.numericText())
                 }
             }
