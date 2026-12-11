@@ -275,9 +275,9 @@ struct BandPicture: View {
                 lo.append(CGPoint(x: x * sx, y: l * sy))
                 if x <= 330 { mid.append(CGPoint(x: x * sx, y: ((u + l) / 2 + half * 0.62 * sin(x / 34 + 0.4)) * sy)) }
             }
+            // One outline, there along the top and back along the bottom (two addLines calls would start two).
             var band = Path()
-            band.addLines(up)
-            band.addLines(lo.reversed())
+            band.addLines(up + Array(lo.reversed()))
             band.closeSubpath()
             ctx.fill(band, with: .color(Theme.purple.opacity(0.2)))
             ctx.stroke(band, with: .color(Theme.purple.opacity(0.55)), lineWidth: 1.5)

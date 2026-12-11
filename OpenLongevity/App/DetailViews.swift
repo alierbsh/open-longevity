@@ -483,9 +483,11 @@ struct BuildUpChart: View {
                 }
                 if let last = line.last, let first = line.first {
                     Path { p in
-                        p.move(to: CGPoint(x: first.x, y: h))
-                        p.addLines(line)
-                        p.addLine(to: CGPoint(x: last.x, y: h))
+                        // One outline: down to the baseline at both ends (addLines starts a new one each time).
+                        var outline: [CGPoint] = [CGPoint(x: first.x, y: h)]
+                        outline.append(contentsOf: line)
+                        outline.append(CGPoint(x: last.x, y: h))
+                        p.addLines(outline)
                         p.closeSubpath()
                     }
                     .fill(LinearGradient(colors: [Theme.load.opacity(0.35), Theme.load.opacity(0.02)], startPoint: .top, endPoint: .bottom))
