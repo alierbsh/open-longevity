@@ -29,7 +29,9 @@ final class HealthReader: @unchecked Sendable {
     func profile(now: Date = Date()) -> (age: Double?, female: Bool?) {
         var age: Double?
         if let parts = try? store.dateOfBirthComponents(), let birth = Calendar.current.date(from: parts) {
-            age = now.timeIntervalSince(birth) / (365.2425 * 86_400)
+            let years: Double = now.timeIntervalSince(birth) / (365.2425 * 86_400)
+            // A birth date that cannot be right (in the future, centuries ago) counts as none.
+            if years.isFinite, years >= 0, years <= 130 { age = years }
         }
         var female: Bool?
         if let sex = try? store.biologicalSex().biologicalSex, sex != .notSet {

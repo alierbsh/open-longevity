@@ -14,7 +14,7 @@ struct BodyAgeArcs: View {
     @State private var onScreen = true
 
     /// The picture's proportions: a half disc, the room over it for the glow, the ages under it.
-    static let shape = CGSize(width: 338, height: 197)
+    static let shape = CGSize(width: 338, height: 190)
 
     var body: some View {
         picture
@@ -73,7 +73,7 @@ private struct ArcsDrawing {
         self.time = time
         let baseline: CGFloat = size.height - 24
         centre = CGPoint(x: size.width / 2, y: baseline)
-        reach = max(min(size.width / 2 - 10, baseline - 14), 1)
+        reach = max(min(size.width / 2 - 10, baseline - 7), 1)
     }
 
     // MARK: time
@@ -225,7 +225,7 @@ private struct ArcsDrawing {
             let fade: Double = Self.unit(shown + 1 - y) * Self.unit((room - 0.7) / 1.3)
             if fade <= 0 { continue }
             let decade: Bool = year % 10 == 0
-            let base: Double = decade ? 0.50 : 0.21
+            let base: Double = decade ? 0.58 : 0.26
             let alpha: Double = min((base + lift(rho)) * fade, 1)
             lit.stroke(line(arc(rho)), with: .color(Theme.purpleLight.opacity(alpha)), lineWidth: decade ? 1.0 : 0.6)
         }

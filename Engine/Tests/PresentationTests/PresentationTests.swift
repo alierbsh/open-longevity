@@ -284,8 +284,10 @@ final class LongTermAndTrendsTests: XCTestCase {
         XCTAssertGreaterThan(against.radius(54.6), against.radius(52))
         XCTAssertLessThan(against.radius(55.9), 1)
         XCTAssertEqual(against.ticks.map(\.years), [52, 40, 30, 20, 10], "50 has no room beside 52")
-        // A long life: the first decades are too close to each other to write.
-        XCTAssertEqual(HealthspanPage.Rings(age: 78, body: 74.2, low: 72.9, high: 75.6, .en).ticks.map(\.years), [78, 70, 60, 50, 40, 30])
+        // A long life: the first decade is too close to the centre to write.
+        XCTAssertEqual(HealthspanPage.Rings(age: 78, body: 74.2, low: 72.9, high: 75.6, .en).ticks.map(\.years), [78, 70, 60, 50, 40, 30, 20])
+        // 90 has no room beside 95; from 30 inward the decades have no room beside each other, and none is written.
+        XCTAssertEqual(HealthspanPage.Rings(age: 95, .en).ticks.map(\.years), [95, 80, 70, 60, 50, 40])
         XCTAssertEqual(HealthspanPage.Rings(age: 22, body: 21.3, low: 20.1, high: 21.9, .en).ticks.map(\.years), [22, 20, 10])
         XCTAssertEqual(HealthspanPage.Rings(age: 40, .en).ticks.map(\.years), [40, 30, 20, 10])
         // A range always holds its estimate, whatever it is given.
@@ -300,6 +302,12 @@ final class LongTermAndTrendsTests: XCTestCase {
         XCTAssertEqual(waiting.rings?.age, 30)
         XCTAssertNil(waiting.rings?.body)
         XCTAssertEqual(waiting.rings?.favorable, true)
+        // An age nobody has (a birth date typed wrong) draws nothing, and nothing breaks.
+        for age in [-5.0, 0.4, 130.9, 131, 2025.3] {
+            let page = HealthspanPage(Self.reading(), age: age, female: false, .tr)
+            XCTAssertEqual(page.rings == nil, !(1.0..<131).contains(age), "\(age)")
+            XCTAssertNotNil(page.value)
+        }
         // The picture survives the saved board.
         let saved = try JSONDecoder().decode(HealthspanPage.self, from: JSONEncoder().encode(tr))
         XCTAssertEqual(saved.rings, r)

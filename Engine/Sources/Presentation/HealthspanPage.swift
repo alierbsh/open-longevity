@@ -37,6 +37,8 @@ public struct HealthspanPage: Sendable, Codable {
 
         /// Recent years get more room than early ones.
         public static let exponent = 1.45
+        /// No picture beyond this age: a birth date that cannot be right would ask for thousands of arcs.
+        public static let oldest = 130
         /// The least room between two written ages, as a share of the outer radius.
         static let tickGap = 0.105
 
@@ -55,17 +57,23 @@ public struct HealthspanPage: Sendable, Codable {
             self.low = body.map { min(low ?? $0, $0) }
             self.high = body.map { max(high ?? $0, $0) }
             favorable = (body ?? Double(age)) <= Double(age)
+            // A little beyond the furthest thing drawn, so its glow has room.
             let furthest = max(Double(age), self.high ?? 0)
-            let outer = furthest * 1.05 + 0.8
+            let outer = furthest * 1.02 + 0.4
             self.outer = outer
             var ticks = [Tick(years: age, own: true)]
             var last = Self.radius(Double(age), outer: outer)
             for decade in stride(from: (age / 10) * 10, to: 0, by: -10) where decade != age {
                 let r = Self.radius(Double(decade), outer: outer)
-                if last - r >= Self.tickGap, r >= 0.06 {
+                if r < 0.06 { break }
+                if last - r >= Self.tickGap {
                     ticks.append(Tick(years: decade, own: false))
                     last = r
+                } else if ticks.count > 1 {
+                    // The decades have run out of room; nearer the centre they only get closer.
+                    break
                 }
+                // Otherwise it is only too close to the person's own age: that one is left out.
             }
             self.ticks = ticks
             legend = [HealthspanPage.bodyAge, tr ? "yaşın \(age)" : "age \(age)", tr ? "her yay bir yıl" : "each arc is a year"]
@@ -115,7 +123,8 @@ public struct HealthspanPage: Sendable, Codable {
     /// Under 40 only: the estimate is extrapolated.
     public let ageNote: String?
     public let position: Position?
-    /// The hero's picture; without a Body Age while there is no number, nil only for an age under a year.
+    /// The hero's picture; without a Body Age while there is no number, nil only for an age under a year or one
+    /// nobody has.
     public var rings: Rings? = nil
     /// Ends of the hero's axis ("4 yıl lehine", "4 yıl aleyhine"); zero sits in the middle.
     public let axisFavor: String
@@ -207,7 +216,9 @@ public struct HealthspanPage: Sendable, Codable {
         }
         // Completed years, so the hero adds up with the age the person knows.
         let years = Int(age.rounded(.down))
-        if years >= 1 { rings = Rings(age: years, lang) }
+        // An arc a year: only for an age a person can have.
+        let drawn = (1...Rings.oldest).contains(years)
+        if drawn { rings = Rings(age: years, lang) }
         switch a.state {
         case .calibrating:
             let n = min(r.historyDays, 30)
@@ -231,7 +242,7 @@ public struct HealthspanPage: Sendable, Codable {
         let even = shown == Format.number(0, decimals: 1, lang)
         let window = r.windowDays ?? days
         let h = Healthspan.healthAge(a, age: Double(years))!
-        if years >= 1 { rings = Rings(age: years, body: h.value, low: h.low, high: h.high, lang) }
+        if drawn { rings = Rings(age: years, body: h.value, low: h.low, high: h.high, lang) }
         let healthAge = Format.number(h.value, decimals: 1, lang)
         let lo = Format.number(h.low, decimals: 1, lang), hi = Format.number(h.high, decimals: 1, lang)
         let diff: String
