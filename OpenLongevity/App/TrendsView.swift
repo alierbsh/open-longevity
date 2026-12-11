@@ -44,6 +44,7 @@ extension TrendsView {
 
 /// A metric over a period: the lens reads a day, and rests on the newest until it is moved.
 struct TrendHero: View {
+    @Environment(\.sceneTop) private var sceneTop
     @EnvironmentObject var model: AppModel
     let page: TrendsPage
     let metric: TrendsPage.Metric
@@ -84,7 +85,7 @@ struct TrendHero: View {
                 .position(x: size.width / 2, y: 70 + max(geo.bottom - 40, 60) / 2)
                 .onTapGesture(coordinateSpace: .named("trend")) { p in rest = min(max(Double(p.x), 14), geo.right) }
                 .accessibilityHidden(true)
-            LensTag(text: when).position(x: min(max(lx, 64), width - 64), y: ly - radius - 26)
+            LensLabel(text: when, lens: lens, radius: radius, width: width, under: motion.turn(LensLabel.crowded(ly, top: sceneTop)))
             Circle().fill(Color.white.opacity(0.001))
                 .frame(width: 96, height: 96)
                 .contentShape(Circle())

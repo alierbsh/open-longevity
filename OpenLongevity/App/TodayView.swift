@@ -66,6 +66,7 @@ struct TodayView: View {
 /// The scene at the top of Today: the last nights on the band of the usual range, the lens on one of them, and
 /// that night in a headline and a sentence. The lens is the way to earlier nights.
 struct TodayHero: View {
+    @Environment(\.sceneTop) private var sceneTop
     @EnvironmentObject var model: AppModel
     let trail: Trail?
     let today: Today?
@@ -78,7 +79,7 @@ struct TodayHero: View {
 
     var body: some View {
         let nights = trail?.nights ?? []
-        let geo = SceneGeometry.nights(size: size, positions: nights.map(\.position))
+        let geo = SceneGeometry.nights(size: size, positions: nights.map(\.position), top: sceneTop)
         let index = nights.count - 1 - ago
         let night = nights.indices.contains(index) ? nights[index] : nil
         let restX = geo.xs.indices.contains(index) ? geo.xs[index] : geo.x1
@@ -95,12 +96,15 @@ struct TodayHero: View {
                     .position(x: size.width / 2, y: geo.centre)
                     .onTapGesture(coordinateSpace: .named("hero")) { point in choose(geo.nearest(Double(point.x)), nights) }
                     .accessibilityHidden(true)
+                let under = motion.turn(LensLabel.crowded(ly, top: sceneTop))
                 if !hintSeen, nights.count > 1 {
+                    // Under the lens, and under its label when that is there too.
                     Text(trail.hint).font(.system(size: 12)).foregroundStyle(Theme.label.opacity(0.62)).fixedSize()
-                        .position(x: min(max(lx, 80), width - 80), y: max(ly + radius + 22, geo.centre + geo.half + 20))
+                        .position(x: min(max(lx, 80), width - 80),
+                                  y: max(ly + radius + 22 + 36 * under, geo.centre + geo.half + 20))
                         .allowsHitTesting(false)
                 }
-                LensTag(text: night.when).position(x: min(max(lx, 64), width - 64), y: ly - radius - 26)
+                LensLabel(text: night.when, lens: lens, radius: radius, width: width, under: under)
                 Circle().fill(Color.white.opacity(0.001))
                     .frame(width: 96, height: 96)
                     .contentShape(Circle())
@@ -151,7 +155,7 @@ struct TodayHero: View {
     private func demo() async {
         let nights = trail?.nights ?? []
         guard ScreenshotMode.demo, nights.count > 10 else { return }
-        let geo = SceneGeometry.nights(size: size, positions: nights.map(\.position))
+        let geo = SceneGeometry.nights(size: size, positions: nights.map(\.position), top: sceneTop)
         let last = nights.count - 1, slow = ScreenshotMode.slow
         try? await Task.sleep(for: .seconds(10))
         while !Task.isCancelled {

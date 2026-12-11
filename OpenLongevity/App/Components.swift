@@ -194,6 +194,8 @@ struct Screen<Content: View>: View {
                     VStack(alignment: .leading, spacing: 0) {
                         if let hero {
                             hero(CGSize(width: outer.size.width, height: Self.heroHeight(screen)))
+                                // The title row: 6 points under the clock, 40 tall.
+                                .environment(\.sceneTop, Double(top) + 46)
                                 .overlay(alignment: .top) { header(overScene: true).padding(.top, top + 6) }
                         }
                         VStack(alignment: .leading, spacing: 12) {

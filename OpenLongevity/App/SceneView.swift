@@ -53,13 +53,21 @@ enum SceneGeometry {
         }
     }
 
-    /// The last nights on the band: 0 its middle, ±1 its edges.
-    static func nights(size: CGSize, positions: [Double?]) -> Nights {
+    /// The last nights on the band: 0 its middle, ±1 its edges. Beyond an edge a night is drawn ever closer to a
+    /// limit and never past it, so that the lens on the farthest night still clears the page's title row, which
+    /// ends at `top`, and the words at the scene's foot.
+    static func nights(size: CGSize, positions: [Double?], top: Double) -> Nights {
         let w = Double(size.width), h = Double(size.height), n = positions.count
         let x1 = max(w - 96, 60), x0 = n > 1 ? 28.0 : x1
         let centre = (h * 0.40).rounded(), half = min(max(h * 0.072, 34), 44).rounded()
         let xs = (0..<n).map { n > 1 ? x0 + (x1 - x0) * Double($0) / Double(n - 1) : x1 }
-        let ys = positions.map { $0.map { centre - min(max($0, -2.6), 2.6) * half } }
+        // The spreads beyond the edge there is room for; the lens reaches 44 points round its night.
+        let room = min(max((centre - half - top - 40) / half, 0.4), 1.2)
+        func reach(_ p: Double) -> Double {
+            let far = abs(p) - 1
+            return far <= 0 ? p : (p < 0 ? -1 : 1) * (1 + room * (1 - exp(-far / room)))
+        }
+        let ys = positions.map { $0.map { centre - reach($0) * half } }
         // A night without a position borrows from its neighbours so the curve stays smooth; no trail is drawn there.
         var filled = [Double](repeating: centre, count: n)
         for i in 0..<n {
@@ -206,11 +214,14 @@ final class SceneMotion {
     private var reveal = 1.0, revealTime = 1.5
     private var tint = SceneMotion.usual
     private var appeared: Int?
+    private var step = 0.0
+    private var turned: Double?
 
     func frame(now: Date, size: CGSize, target: [Float], targetDots: [Float], restX: Double, dragX: Double?, pressed: Bool,
                follow: Bool, rideFrom: Double?, appear: Int, breaths: Double, still: Bool) -> Frame {
         let dt = last.map { min(max(now.timeIntervalSince($0), 0) / ScreenshotMode.slow, 0.05) } ?? 0
         last = now
+        step = still ? 1 : dt
         let width = Double(size.width)
         if appeared != appear || curve.count != target.count {
             // Drawn in again: Today's trail from the left with the lens riding it, a period unfurling from a flat line.
@@ -293,6 +304,19 @@ final class SceneMotion {
 
     /// A tick under the finger as the lens crosses a night.
     func nudge() { pressVelocity -= 2.4 }
+
+    /// Where the lens's label is: 0 over the lens, 1 under it, eased from one to the other. Once a frame.
+    func turn(_ under: Bool) -> Double {
+        let want = under ? 1.0 : 0.0
+        guard let now = turned else {
+            turned = want
+            return want
+        }
+        let next = now + (want - now) * (1 - exp(-step / 0.07))
+        let settled = abs(want - next) < 0.01 ? want : next
+        turned = settled
+        return settled
+    }
 }
 
 /// The band of light, the trail and the glass lens, drawn by the shader; `overlay` places what follows the lens.
@@ -342,7 +366,7 @@ struct HorizonScene<Overlay: View>: View {
     }
 }
 
-/// The small glass label that rides above the lens.
+/// The small glass label that rides with the lens.
 struct LensTag: View {
     let text: String
 
@@ -355,6 +379,38 @@ struct LensTag: View {
             .glassEffect(.regular, in: Capsule())
             .fixedSize()
             .allowsHitTesting(false)
+    }
+}
+
+/// The lens's label in its place: over the lens while there is room for it under the page's title row, under the
+/// lens when the lens rides high. `under` is 0 for over, 1 for under; in between it fades from one to the other.
+struct LensLabel: View {
+    let text: String
+    let lens: CGPoint
+    let radius: Double
+    let width: Double
+    let under: Double
+
+    /// Whether a label over a lens centred at `y` would run into the title row that ends at `top`.
+    static func crowded(_ y: Double, top: Double) -> Bool { y - 84 < top + 2 }
+
+    var body: some View {
+        let x = min(max(Double(lens.x), 64), width - 64), y = Double(lens.y)
+        if under < 0.99 { LensTag(text: text).opacity(1 - under).position(x: x, y: y - radius - 26) }
+        if under > 0.01 { LensTag(text: text).opacity(under).position(x: x, y: y + radius + 26) }
+    }
+}
+
+/// How far down a scene the page's title row reaches, in the scene's own points: what floats in the scene keeps
+/// under it.
+private struct SceneTopKey: EnvironmentKey {
+    static let defaultValue = 108.0
+}
+
+extension EnvironmentValues {
+    var sceneTop: Double {
+        get { self[SceneTopKey.self] }
+        set { self[SceneTopKey.self] = newValue }
     }
 }
 
