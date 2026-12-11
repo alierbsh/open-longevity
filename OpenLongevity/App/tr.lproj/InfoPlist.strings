@@ -1,2 +1,2 @@
 /* Sağlık izin ekranı, Türkçe. */
-"NSHealthShareUsageDescription" = "Open Longevity; toparlanma, uyku, yük ve uzun vade tahminlerini bu telefonda hesaplamak için nabız, HRV, uyku, antrenman, adım ve VO2 max verilerini okur. Hiçbir veri telefondan çıkmaz.";
+"NSHealthShareUsageDescription" = "Open Longevity; toparlanma, uyku, yük ve uzun vade tahminlerini bu telefonda hesaplamak için nabız, HRV, dinlenme nabzı, solunum hızı, kan oksijeni, bilek sıcaklığı, uyku, antrenman, adım, VO2 max, kilo, yaş ve cinsiyet verilerini okur. Kendi Apple Watch'una giden bir özet dışında hiçbir veri bir yere gönderilmez.";

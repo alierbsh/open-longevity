@@ -2,9 +2,14 @@ import Foundation
 
 /// The README's pictures, taken on a simulator (the Screenshots workflow): `-OLScreen today` opens the app on sample
 /// data, without the first-run pages, on that screen: today, recovery, sleep, load, daytime, vitals, trends,
-/// healthspan, or calm (Today in the calm view). Only the launch argument turns it on; nothing is saved.
+/// healthspan, or calm (Today in the calm view). Only the launch argument turns it on; nothing is saved. Debug builds
+/// only: the workflow builds one, and a release build (the phone's, the App Store's) has no way into it.
 enum ScreenshotMode {
+    #if DEBUG
     static let screen: String? = UserDefaults.standard.string(forKey: "OLScreen")
+    #else
+    static let screen: String? = nil
+    #endif
     static var on: Bool { screen != nil }
     /// `-OLScroll 700`: how far down the page to start, in points.
     static let scroll: Double? = on ? UserDefaults.standard.object(forKey: "OLScroll").flatMap { Double("\($0)") } : nil

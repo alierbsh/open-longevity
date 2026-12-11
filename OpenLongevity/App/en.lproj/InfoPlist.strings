@@ -1,2 +1,2 @@
 /* The Health permission sheet, in English. */
-"NSHealthShareUsageDescription" = "Open Longevity reads heart rate, HRV, sleep, workouts, steps and VO2 max to work out recovery, sleep, load and long-term estimates on this phone. Nothing leaves the phone.";
+"NSHealthShareUsageDescription" = "Open Longevity reads heart rate, HRV, resting heart rate, breathing rate, blood oxygen, wrist temperature, sleep, workouts, steps, VO2 max, weight, age and sex to work out recovery, sleep, load and long-term estimates on this phone. Nothing is sent anywhere but a summary to your own Apple Watch.";

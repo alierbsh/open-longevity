@@ -11,6 +11,11 @@ public enum GlanceFile {
         let data = try JSONEncoder().encode(g)
         #if os(iOS) || os(watchOS)
         try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        // Out of backups: the phone writes it again at its next update, and the watch gets it again from the phone.
+        var file = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? file.setResourceValues(values)
         #else
         try data.write(to: url, options: .atomic)
         #endif

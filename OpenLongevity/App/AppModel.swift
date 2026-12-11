@@ -290,6 +290,7 @@ final class AppModel: ObservableObject {
             try ledger.save(to: url)
             // Complete protection, like Health itself: unreadable while the phone is locked.
             try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
+            url.excludeFromBackup()
             let today = LocalTime.day(now, firstDay: ledger.firstDay, in: zone)
             let updated = LocalTime.seconds(now, in: zone)
             let done = ledger
@@ -307,6 +308,7 @@ final class AppModel: ObservableObject {
             setHistory(history)
             if let data = try? JSONEncoder().encode(board) {
                 try? data.write(to: Self.boardURL, options: [.atomic, .completeFileProtection])
+                Self.boardURL.excludeFromBackup()
             }
             if let url = AppGroup.glanceURL {
                 try? GlanceFile.write(board.glance, to: url)

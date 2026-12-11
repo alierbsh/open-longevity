@@ -17,8 +17,8 @@ iOS 26 or later, iPhone only. Tested with a paid Apple Developer account; the He
 - Health wakes the app when new samples arrive, but only while the phone is unlocked; the morning numbers come with the first unlock. The widgets show the summary the app wrote last (words, positions and a few scores, no vital values); only the Steps widget reads Health itself, every 15 minutes or so and whenever the app hears of new steps, and keeps its last reading while the phone is locked.
 - The Apple Watch app (`OpenLongevityWatch` scheme) shows what the phone sends after each update; it computes nothing of its own.
 
-Nothing leaves the phone.
+Nothing leaves the phone except that summary for the watch, and the app's files stay out of iCloud and computer backups (after a restore it reads Health again).
 
 ## Pictures
 
-The README's pictures come from the **Screenshots** workflow (run it by hand in the Actions tab): it builds for a simulator and launches the app with `-OLScreen <screen>` (`today`, `recovery`, `sleep`, `load`, `daytime`, `vitals`, `trends`, `healthspan`, `calm`), optionally `-OLScroll <points>`, on its sample data. The app icon is drawn by `Icon/make_icon.py`.
+The README's pictures come from the **Screenshots** workflow (run it by hand in the Actions tab): it builds for a simulator and launches the app with `-OLScreen <screen>` (`today`, `recovery`, `sleep`, `load`, `daytime`, `vitals`, `trends`, `healthspan`, `calm`), optionally `-OLScroll <points>`, on its sample data. Debug builds only: a release build ignores those arguments. The app icon is drawn by `Icon/make_icon.py`.

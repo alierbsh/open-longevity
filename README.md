@@ -11,7 +11,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-B9B1FF"></a>
 </p>
 
-Open Longevity reads what your Apple Watch already writes to Apple Health and turns it into four readings, **Recovery, Sleep, Load and Healthspan**, each measured against **your own recent nights and days** rather than a population average. Everything is worked out on your iPhone. There is no account and no server, and nothing leaves the phone.
+Open Longevity reads what your Apple Watch already writes to Apple Health and turns it into four readings, **Recovery, Sleep, Load and Healthspan**, each measured against **your own recent nights and days** rather than a population average. Everything is worked out on your iPhone. There is no account and no server, and nothing leaves the phone except a summary for your own Apple Watch.
 
 <p align="center">
   <img src="docs/images/screens.png" alt="Today, Recovery, Sleep and Trends on an iPhone, with sample data" width="100%">
@@ -75,8 +75,10 @@ Tap a card and it grows into its page. Every chart can be read by touch: hold it
 
 - Open Longevity **only reads** Apple Health; it never writes to it.
 - The day ledger it keeps is stored on the phone with complete file protection, like Health itself: unreadable while the phone is locked.
+- Its files stay out of iCloud and computer backups; after a restore it reads Health again.
 - There is **no network code** in the app: no account, no analytics, no server.
-- The widgets show a small summary the app writes after each update; only the Steps widget reads Health itself, on the phone, and only while the phone is unlocked.
+- The widgets show a small summary the app writes after each update; only the Steps widget reads Health itself, on the phone, and only while the phone is unlocked. On the Lock Screen their values are marked private.
+- What other apps write to Health is checked where it comes in: values that cannot be a measurement (not finite, outside wide physiological bounds, spans that run backwards or for days) are dropped before they reach a baseline, the saved ledger or a screen.
 
 ## How it works
 

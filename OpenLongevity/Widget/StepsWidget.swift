@@ -85,6 +85,7 @@ enum StepsReader {
         guard let url, let data = try? JSONEncoder().encode(s) else { return }
         // Readable after the first unlock since boot, like the glance: the lock screen shows the last reading.
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        url.excludeFromBackup()
     }
 
     static func saved() -> StepsGlance? {
@@ -117,7 +118,7 @@ struct StepsWidgetView: View {
     @ViewBuilder var content: some View {
         switch family {
         case .accessoryInline:
-            Text("\(Image(systemName: "figure.walk")) \(count) \(tr ? "adım" : "steps")")
+            Text("\(Image(systemName: "figure.walk")) \(count) \(tr ? "adım" : "steps")").privacySensitive()
         case .accessoryCircular:
             Gauge(value: steps?.dayShare ?? 0) {
                 Image(systemName: "figure.walk")
@@ -125,12 +126,15 @@ struct StepsWidgetView: View {
                 Text(count).font(.system(size: 14, weight: .heavy)).monospacedDigit().minimumScaleFactor(0.6)
             }
             .gaugeStyle(.accessoryCircularCapacity)
+            .privacySensitive()
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 0) {
                 Text(tr ? "Adım" : "Steps").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 Text(count).font(.system(size: 21, weight: .heavy)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    .privacySensitive()
                 Text(steps == nil ? waiting : (steps?.shortDetail(lang) ?? " "))
                     .font(.system(size: 12, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                    .privacySensitive()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .systemMedium:
@@ -138,7 +142,7 @@ struct StepsWidgetView: View {
                 summary
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    StepBars(week: steps?.week ?? []).frame(height: 70)
+                    StepBars(week: steps?.week ?? []).frame(height: 70).privacySensitive()
                     dayLabels.padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity)
@@ -148,7 +152,7 @@ struct StepsWidgetView: View {
             VStack(alignment: .leading, spacing: 0) {
                 summary
                 Spacer(minLength: 6)
-                StepBars(week: steps?.week ?? []).frame(height: 28)
+                StepBars(week: steps?.week ?? []).frame(height: 28).privacySensitive()
                 dayLabels.padding(.top, 4)
             }
             .padding(14)
@@ -165,10 +169,11 @@ struct StepsWidgetView: View {
                     Text(s.readText(now: now, lang)).font(.system(size: 10)).monospacedDigit().foregroundStyle(Theme.secondary)
                 }
             }
-            WidgetNumber(text: count, size: 38).padding(.top, 6)
+            WidgetNumber(text: count, size: 38).padding(.top, 6).privacySensitive()
             Text(steps.map { $0.detail(lang) } ?? waiting)
                 .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
                 .lineLimit(2).minimumScaleFactor(0.8)
+                .privacySensitive()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
