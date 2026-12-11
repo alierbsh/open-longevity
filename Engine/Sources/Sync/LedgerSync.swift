@@ -22,6 +22,11 @@ public enum LedgerSync {
     /// Days read before the first day `advance` fills: the night before and the records used as context.
     public static let margin = Ledger.contextDays + 2
 
+    /// Whether a saved ledger can be brought up to `today` at all: not when the clock now says a day before its
+    /// first day (a date set back past the history, or a history built while the clock was set ahead). Then the
+    /// ledger is built again from Health, as on the first run.
+    public static func usable(_ ledger: Ledger, today: Int) -> Bool { today >= 0 }
+
     /// A new ledger from the whole history. If the sleep schedule moved during it, built once more with
     /// the boundary the nights point to.
     public static func start(firstDay: Int, today: Int, profile: Profile,
@@ -38,10 +43,12 @@ public enum LedgerSync {
 
     /// The saved ledger brought up to `today`, reading only the days it asks for. When a recomputation
     /// reaches further back than was read, the step is redone from the saved ledger with the wider window.
-    /// nil when the sleep schedule moved: build the ledger again with `start`.
+    /// nil when the sleep schedule moved, or when the clock now says a day further back than the days read for an
+    /// update (a date set back): build the ledger again with `start`.
     public static func advance(_ ledger: Ledger, to today: Int, profile: Profile,
                                fetch: (ClosedRange<Int>) async throws -> RawData) async throws -> Ledger? {
         var lo = max(-1, (ledger.lastFilledDay ?? 0) - margin)
+        guard usable(ledger, today: today), lo <= today + 1 else { return nil }
         while true {
             let raw = try await fetch(lo...(today + 1))
             var next = ledger

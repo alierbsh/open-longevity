@@ -253,6 +253,8 @@ final class AppModel: ObservableObject {
             guard UIApplication.shared.isProtectedDataAvailable else { return }
             // Unreadable after an update that changed its shape: built again from Health below.
             stored = try? Ledger.load(from: url)
+            // A clock that now says a day before the ledger's first day: built again from Health below, too.
+            if let s = stored, !LedgerSync.usable(s, today: LocalTime.day(now, firstDay: s.firstDay, in: zone)) { stored = nil }
         }
         // The samples the update reads: last night's stages come from them (the ledger keeps no samples).
         var latest: RawData?

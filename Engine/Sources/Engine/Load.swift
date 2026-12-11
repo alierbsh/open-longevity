@@ -131,7 +131,9 @@ public enum Load {
             out[d] = Parts(workouts: 0, outside: 0, covered: false)
         }
         for w in workouts {
-            guard let d = day(w.start), let avg = w.hrAvg, let rest = anchor[d] else { continue }
+            // A workout whose length is unknown adds nothing, as in the build-up and the workout thirds (it made the
+            // whole week's load not a number).
+            guard let d = day(w.start), let avg = w.hrAvg, let rest = anchor[d], w.minutes.isFinite else { continue }
             let x = min(max((avg - rest) / (hrMax - rest), 0), 1)
             out[d]!.workouts += w.minutes * banister(x, female: female)
         }
