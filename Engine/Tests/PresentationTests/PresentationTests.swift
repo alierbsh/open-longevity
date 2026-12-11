@@ -240,6 +240,89 @@ final class TodayTests: XCTestCase {
     }
 }
 
+/// Today's hero: fourteen nights on the band of the usual range, each with its words and rows.
+final class TrailTests: XCTestCase {
+    func testHeadlines() {
+        XCTAssertEqual(Trail.headline(.full, level: 0, past: false, .tr), "Her zamanki gibisin")
+        XCTAssertEqual(Trail.headline(.full, level: 0, past: true, .tr), "Alışılmış bir geceydi")
+        XCTAssertEqual(Trail.headline(.full, level: 1, past: false, .tr), "Alışılmışın üstündesin")
+        XCTAssertEqual(Trail.headline(.partial, level: -1, past: false, .tr), "Alışılmışın altındasın")
+        XCTAssertEqual(Trail.headline(.full, level: 1, past: true, .tr), "Alışılmışın üstündeydin")
+        XCTAssertEqual(Trail.headline(.full, level: -2, past: true, .tr), "Alışılmışın çok altındaydın")
+        XCTAssertEqual(Trail.headline(.full, level: 0, past: false, .en), "Just like usual")
+        XCTAssertEqual(Trail.headline(.full, level: 2, past: false, .en), "Well above your usual")
+        XCTAssertEqual(Trail.headline(.full, level: -1, past: false, .en), "Below your usual")
+        XCTAssertEqual(Trail.headline(.full, level: -2, past: true, .en), "You were well below your usual")
+        XCTAssertEqual(Trail.headline(.calibrating, level: nil, past: false, .tr), "Aralığın oluşuyor")
+        XCTAssertEqual(Trail.headline(.noData, level: nil, past: true, .en), "No data from that night")
+    }
+
+    func testRowsAgainstTheirOwnRanges() {
+        let reading = Snapshot.Reading(value: 55, low: 51, high: 56, z: 0.6, state: .ready)
+        let hr = Trail.measure(Today.chip(.sleepHR, reading, .tr), .tr)
+        XCTAssertEqual([hr.value, hr.low, hr.high, hr.word], ["55", "51", "56", "alışılmış"])
+        XCTAssertEqual(hr.side, 0)
+        XCTAssertEqual(hr.dot!, 0.6, accuracy: 1e-9)
+        let high = Trail.measure(Today.chip(.sleepHR, Snapshot.Reading(value: 59, low: 51, high: 56, z: 2.2, state: .ready), .en), .en)
+        XCTAssertEqual([high.word, high.spoken(.en)], ["above usual", "Sleep HR 59 bpm, above usual. Usual range 51 to 56."])
+        XCTAssertEqual(high.side, 1)
+        XCTAssertEqual(Trail.measure(Today.chip(.hrv, nil, .tr), .tr).word, "ölçülmedi")
+
+        let sleep = Snapshot.SleepCard(state: .full, minutesAsleep: 468, typicalMinutes: 425, targetMinutes: nil, balance7: nil,
+                                       regularity14: nil, onsetSpread14: nil, brokenNight: nil)
+        let row = Trail.sleep(sleep, .tr)
+        XCTAssertEqual([row.value, row.word, row.low, row.high], ["7:48", "tipiğinden uzun", "6:35", "7:35"])
+        XCTAssertEqual(row.dot!, (468.0 - 305) / 240, accuracy: 1e-9)
+        let load = Snapshot.LoadCard(state: .full, today: 20, week: 247, bandLow: 310, bandHigh: 520, todayLow: nil, todayHigh: nil,
+                                     label: -1, maxHR: 190, maxHRObserved: true)
+        let week = Trail.load(load, .en)
+        XCTAssertEqual([week.value, week.word, week.low, week.high], ["247", "light week", "310", "520"])
+        XCTAssertEqual(week.side, -1)
+        XCTAssertLessThan(week.dot!, week.bandFrom!)
+    }
+
+    func testFourteenNightsOfASyntheticHistory() throws {
+        let person = SyntheticHealth(days: 60, seed: 2)
+        let p = Pipeline(person.raw, age: 30, female: false)
+        for lang in Language.allCases {
+            let trail = Trail(p, firstDay: person.raw.firstDay, day: 59, lang)
+            XCTAssertEqual(trail.nights.count, Trail.count)
+            XCTAssertEqual(trail.nights.map(\.daysAgo), Array((0..<14).reversed()))
+            let last = try XCTUnwrap(trail.nights.last)
+            let s = p.snapshot(on: 59, direction: false)
+            XCTAssertEqual(last.position, s.recovery.value.map { min(max($0, -3), 3) })
+            XCTAssertEqual(last.sentence, Today(s, firstDay: person.raw.firstDay, lang).sentence)
+            XCTAssertEqual(last.measures.map(\.kind), [.hrv, .sleepHR, .resp, .wtemp, .sleep, .load])
+            for night in trail.nights {
+                XCTAssertFalse(night.headline.isEmpty)
+                XCTAssertFalse(night.measures.contains { $0.word.isEmpty })
+                for m in night.measures {
+                    if let dot = m.dot { XCTAssertTrue((0...1).contains(dot)) }
+                    if let side = m.side, let dot = m.dot, let from = m.bandFrom, let to = m.bandTo {
+                        XCTAssertEqual(side, dot > to ? 1 : (dot < from ? -1 : 0), "\(m.kind) on day \(night.day)")
+                    }
+                }
+            }
+        }
+        // A short history: as many nights as there are.
+        XCTAssertEqual(Trail(p, firstDay: person.raw.firstDay, day: 5, .tr).nights.count, 6)
+    }
+
+    func testTrendHeadline() {
+        func metric(_ means: [Double], width: Double = 10) -> TrendsPage.Metric {
+            TrendsPage.Metric(kind: .hrv, name: "HRV", caption: "HRV", unit: "ms",
+                              days: means.map { TrendsPage.Point(value: $0, mean: $0, low: $0 - width / 2, high: $0 + width / 2) })
+        }
+        let rising = metric((0..<90).map { 41 + Double($0) * 13 / 89 })
+        XCTAssertEqual(rising.headline(days: 90, .tr), "Üç ayda belirgin biçimde yükseldi")
+        XCTAssertEqual(rising.headline(days: 90, .en), "Over three months, rose clearly")
+        XCTAssertEqual(rising.lede(days: 90, .tr), "Dönemin başında 41 ms civarındaydı; şimdi 54 ms.")
+        XCTAssertEqual(metric((0..<30).map { 50 - Double($0) * 4 / 29 }).headline(days: 30, .tr), "Bir ayda yavaş yavaş düştü")
+        XCTAssertEqual(metric(Array(repeating: 50, count: 365)).headline(days: 365, .en), "Over a year, barely changed")
+        XCTAssertEqual(metric([50, 51]).headline(days: 30, .tr), "Henüz bir eğilim yok")
+    }
+}
+
 final class LongTermAndTrendsTests: XCTestCase {
     /// The design's person: in favour on steps, VO2 max, activity and resting heart rate, against on regularity.
     static let inputs = Healthspan.Inputs(steps: 10_520, mpa: 158, vpa: 26, strength: 290, sleepHours: 445.0 / 60, onsetSD: 64, rhr: 58,

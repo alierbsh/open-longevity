@@ -197,6 +197,47 @@ extension TrendsPage.Metric {
         return (value, shown + " · " + (lang == .tr ? "\(n) gün" : "\(n) days"))
     }
 
+    /// The period in a few words: "Üç ayda yavaş yavaş yükseldi". The change is measured against the usual range:
+    /// under a quarter of its width nothing changed, under its whole width slowly, beyond that clearly.
+    public func headline(days n: Int, _ lang: Language) -> String {
+        let tr = lang == .tr
+        let tail = Array(days.suffix(n))
+        let means = tail.compactMap(\.mean)
+        guard let last = means.last, let first = means.first, means.count >= 14 else {
+            return tr ? "Henüz bir eğilim yok" : "No trend yet"
+        }
+        if kind == .recovery { return Words.level(Int(last.rounded()), lang) }
+        let period: String
+        switch n {
+        case ...45: period = tr ? "Bir ayda" : "Over a month,"
+        case ...120: period = tr ? "Üç ayda" : "Over three months,"
+        case ...270: period = tr ? "Altı ayda" : "Over six months,"
+        default: period = tr ? "Bir yılda" : "Over a year,"
+        }
+        let width = tail.last(where: { $0.low != nil && $0.high != nil }).map { $0.high! - $0.low! } ?? abs(last) * 0.2
+        let change = last - first
+        if abs(change) < 0.25 * width { return period + (tr ? " pek değişmedi" : " barely changed") }
+        let clear = abs(change) >= width
+        if tr { return period + (clear ? " belirgin biçimde " : " yavaş yavaş ") + (change > 0 ? "yükseldi" : "düştü") }
+        return period + (change > 0 ? " rose " : " fell ") + (clear ? "clearly" : "slowly")
+    }
+
+    /// A day as the big number shows it: its 7-day average (the day's own value where there is none yet).
+    public func reading(_ p: TrendsPage.Point, _ lang: Language) -> String? {
+        guard let x = p.mean ?? p.value else { return nil }
+        return kind == .recovery ? Words.level(Int(x.rounded()), lang) : format(x, lang)
+    }
+
+    /// Where the period began and where it is now: "Dönemin başında 41 ms civarındaydı; şimdi 54 ms."
+    public func lede(days n: Int, _ lang: Language) -> String? {
+        let tr = lang == .tr
+        let means = days.suffix(n).compactMap(\.mean)
+        guard kind != .recovery, let last = means.last, let first = means.first, means.count >= 14 else { return nil }
+        let u = unit.isEmpty ? "" : " " + unit
+        return tr ? "Dönemin başında \(format(first, lang))\(u) civarındaydı; şimdi \(format(last, lang))\(u)."
+                  : "Around \(format(first, lang))\(u) when the period began; \(format(last, lang))\(u) now."
+    }
+
     /// One day under the finger: "3 Ara · 52 atım/dk · 7 gün ort. 53".
     public func tip(_ p: TrendsPage.Point, date: String, _ lang: Language) -> String {
         let tr = lang == .tr

@@ -1,16 +1,24 @@
 import SwiftUI
 
-/// The approved design's colours (design/teslim.md, direction B: dark).
+/// The app's colours: a night the scenes fade into, light for the usual range, and three states beside their marks.
 enum Theme {
-    static let backgroundTop = Color(hex: 0x10131C)
-    static let backgroundBottom = Color(hex: 0x07080C)
-    static let card = Color(hex: 0x12141B)
-    static let card2 = Color(hex: 0x171A23)
-    static let line = Color.white.opacity(0.07)
-    static let track = Color(hex: 0x1E2130)
-    static let label = Color(hex: 0xF5F6FA)
-    static let secondary = Color(hex: 0x9A9FAE)
-    static let soft = Color(hex: 0xC9CCD8)
+    /// The page: the scenes (Scene.metal) fade into exactly this.
+    static let night = Color(hex: 0x080D12)
+    static let backgroundTop = night
+    static let backgroundBottom = night
+    static let card = Color(hex: 0x0D151B)
+    static let card2 = Color(hex: 0x121C23)
+    static let line = Color.white.opacity(0.09)
+    static let hair = Color.white.opacity(0.10)
+    static let track = Color.white.opacity(0.16)
+    static let label = Color(hex: 0xF2F6F3)
+    static let secondary = Color(hex: 0x9FB0AA)
+    static let soft = Color(hex: 0xC9D4CF)
+    /// A value against its own usual range: inside it, over it, under it. Chosen to stay apart for colour-blind eyes
+    /// too, and always shown beside a mark (dot, triangle up, triangle down) and a word.
+    static let usual = Color(hex: 0x52D695)
+    static let above = Color(hex: 0xF5A742)
+    static let below = Color(hex: 0x6E9FFF)
     /// Recovery and Healthspan: green. The deep tone fills, the light one draws lines, the palest is for text.
     /// Chosen to stay apart from sleep, load and attention for colour-blind eyes too.
     static let accent = Color(hex: 0x0C9D49)

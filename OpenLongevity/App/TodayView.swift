@@ -2,46 +2,189 @@ import Engine
 import Presentation
 import SwiftUI
 
-/// Today (design B_Today): Recovery as the hero, the morning sentence, Sleep and Load side by side, the
-/// daytime chart and the night vitals. The day pill opens earlier days; the calm view puts words before numbers.
+/// Today: the band of light is the usual range, the lens the chosen night. Under it that night's measures, each on
+/// its own line against its own range, then the day and the night's vitals. Dragging the lens back opens earlier
+/// nights; the rows follow it at once, the cards and the pages behind them a moment later.
 struct TodayView: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject var model: AppModel
+    /// The night under the lens, in days before the newest (0: last night).
+    @State private var ago = 0
 
     var body: some View {
         let t = model.shownToday
-        Screen(t?.title ?? (model.tr ? "Bugün" : "Today"), subtitle: t?.dateLine, days: true) {
+        let trail = model.board?.trail
+        let nights = trail?.nights ?? []
+        let index = nights.count - 1 - ago
+        let night = nights.indices.contains(index) ? nights[index] : nil
+        Screen(night?.date ?? t?.date ?? (model.tr ? "Bugün" : "Today"), subtitle: ago == 0 ? t?.updated : nil, days: true,
+               hero: { size in AnyView(TodayHero(trail: trail, today: t, ago: $ago, size: size)) },
+               accessory: ago > 0 ? AnyView(BackToToday(label: trail?.back ?? (model.tr ? "Bugün" : "Today")) {
+                   ago = 0
+                   model.showDay(nil)
+               }) : nil) {
             if let t {
-                let d = model.shownDetails
-                VStack(alignment: .leading, spacing: 12) {
-                    ZoomLink(kind: .recovery) {
-                        RecoveryHero(card: t.recovery, hero: t.hero, title: model.tr ? "Toparlanma" : "Recovery", calm: model.calm)
+                VStack(alignment: .leading, spacing: 0) {
+                    RecoveryNotes(card: t.recovery)
+                    if let night, let trail {
+                        SectionTitle(title: trail.nightTitle, note: trail.nightNote)
+                        ZoomLink(kind: .recovery) {
+                            VStack(spacing: 0) {
+                                ForEach(night.measures.prefix(4)) { MeasureRow(measure: $0, calm: model.calm) }
+                            }
+                        }
+                        SectionTitle(title: trail.restTitle, note: trail.restNote)
+                        ForEach(night.measures.dropFirst(4)) { m in
+                            ZoomLink(kind: m.kind == .load ? .load : .sleep) { MeasureRow(measure: m, calm: model.calm) }
+                        }
                     }
-                    Text(t.sentence)
-                        .scaledFont(17)
-                        .foregroundStyle(Color(hex: 0xD9DCE5))
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    let tiles = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12))
-                                                             : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-                    tiles {
-                        ZoomLink(kind: .sleep) { SleepTileView(tile: t.sleepTile, word: model.calm ? d?.sleep.word : nil) }
-                        ZoomLink(kind: .load) { LoadTileView(tile: t.loadTile, word: model.calm ? d?.load.word : nil) }
+                    VStack(alignment: .leading, spacing: 12) {
+                        ZoomLink(kind: .daytime) { DayCardView(card: t.day, calm: model.calm) }
+                        ZoomLink(kind: .vitals) { NightCardView(card: t.night, calm: model.calm) }
+                        ForEach(t.context, id: \.self) { line in
+                            Text(line).font(.footnote).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
+                        }
                     }
-                    ZoomLink(kind: .daytime) { DayCardView(card: t.day, calm: model.calm) }
-                    ZoomLink(kind: .vitals) { NightCardView(card: t.night, calm: model.calm) }
-                    ForEach(t.context, id: \.self) { line in
-                        Text(line).font(.footnote).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
-                    }
+                    .padding(.top, 28)
                 }
                 .buttonStyle(.plain)
-                // A new day from the pill: numbers roll, the dot slides along the arc, bars grow.
+                // Another night under the lens: numbers roll, the dots slide along their lines.
+                .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: ago)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.5), value: t.date)
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
             }
+        }
+        // Back on the newest day (a refresh, a new morning): the lens returns with it.
+        .onChange(of: model.shownDay) { _, day in
+            if day == nil { ago = 0 }
+        }
+        .onChange(of: model.board?.day) { _, _ in ago = 0 }
+    }
+}
+
+/// The scene at the top of Today: the last nights on the band of the usual range, the lens on one of them, and
+/// that night in a headline and a sentence. The lens is the way to earlier nights.
+struct TodayHero: View {
+    @EnvironmentObject var model: AppModel
+    let trail: Trail?
+    let today: Today?
+    @Binding var ago: Int
+    let size: CGSize
+    @State private var motion = SceneMotion()
+    @State private var dragX: Double?
+    @State private var grab = 0.0
+    @AppStorage("lensHintSeen") private var hintSeen = false
+
+    var body: some View {
+        let nights = trail?.nights ?? []
+        let geo = SceneGeometry.nights(size: size, positions: nights.map(\.position))
+        let index = nights.count - 1 - ago
+        let night = nights.indices.contains(index) ? nights[index] : nil
+        let restX = geo.xs.indices.contains(index) ? geo.xs[index] : geo.x1
+        HorizonScene(size: size, curve: geo.curve, dots: geo.dots, restX: restX, dragX: dragX, follow: true, rideFrom: geo.x0,
+                     motion: motion) { lens, radius in
+            let lx = Double(lens.x), ly = Double(lens.y), width = Double(size.width)
+            if let trail, let night {
+                Text(trail.bandLabel).font(.system(size: 12)).foregroundStyle(Theme.label.opacity(0.62)).fixedSize()
+                    .offset(x: 20, y: geo.centre - geo.half - 24)
+                    .allowsHitTesting(false)
+                // A touch on the trail brings the lens to that night.
+                Color.clear.contentShape(Rectangle())
+                    .frame(width: size.width, height: geo.half * 6.6)
+                    .position(x: size.width / 2, y: geo.centre)
+                    .onTapGesture(coordinateSpace: .named("hero")) { point in choose(geo.nearest(Double(point.x)), nights) }
+                    .accessibilityHidden(true)
+                if !hintSeen, nights.count > 1 {
+                    Text(trail.hint).font(.system(size: 12)).foregroundStyle(Theme.label.opacity(0.62)).fixedSize()
+                        .position(x: min(max(lx, 80), width - 80), y: max(ly + radius + 22, geo.centre + geo.half + 20))
+                        .allowsHitTesting(false)
+                }
+                LensTag(text: night.when).position(x: min(max(lx, 64), width - 64), y: ly - radius - 26)
+                Circle().fill(Color.white.opacity(0.001))
+                    .frame(width: 96, height: 96)
+                    .contentShape(Circle())
+                    .position(lens)
+                    .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("hero"))
+                        .onChanged { g in
+                            if dragX == nil { grab = Double(g.startLocation.x) - lx }
+                            let x = min(max(Double(g.location.x) - grab, geo.x0), geo.x1)
+                            dragX = x
+                            if !hintSeen { hintSeen = true }
+                            let now = nights.count - 1 - geo.nearest(x)
+                            if now != ago {
+                                ago = now
+                                motion.nudge()
+                            }
+                        }
+                        .onEnded { _ in
+                            dragX = nil
+                            show(nights)
+                        })
+                    .accessibilityElement()
+                    .accessibilityLabel(model.tr ? "Seçili gece" : "Selected night")
+                    .accessibilityValue("\(night.when), \(night.date). \(night.headline)")
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: choose(index + 1, nights)
+                        case .decrement: choose(index - 1, nights)
+                        @unknown default: break
+                        }
+                    }
+            }
+        }
+        .overlay(alignment: .bottom) {
+            HeroWords(kicker: trail?.kicker ?? (model.tr ? "Toparlanma" : "Recovery"),
+                      headline: night?.headline ?? today?.recovery.word ?? "", sentence: night?.sentence ?? today?.sentence)
+        }
+        .coordinateSpace(.named("hero"))
+        .clipped()
+        .sensoryFeedback(.selection, trigger: ago)
+    }
+
+    /// The lens goes to night `i` of the trail.
+    private func choose(_ i: Int, _ nights: [Trail.Night]) {
+        guard !nights.isEmpty else { return }
+        ago = nights.count - 1 - min(max(i, 0), nights.count - 1)
+        if !hintSeen { hintSeen = true }
+        show(nights)
+    }
+
+    /// The cards under the rows, and the pages behind them, follow the lens once it rests.
+    private func show(_ nights: [Trail.Night]) {
+        let i = nights.count - 1 - ago
+        guard nights.indices.contains(i) else { return }
+        model.showDay(ago == 0 ? nil : nights[i].day)
+    }
+}
+
+/// Beside the settings button while an earlier night is under the lens.
+struct BackToToday: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(label).scaledFont(15, .semibold).foregroundStyle(Theme.label).padding(.horizontal, 14).frame(height: 40)
+        }
+        .glassEffect(.regular.interactive(), in: Capsule())
+    }
+}
+
+/// What Recovery says while it has no word: the nights counted towards the range, the parts that still work, a note.
+struct RecoveryNotes: View {
+    let card: Today.RecoveryCard
+
+    var body: some View {
+        if card.progress != nil || card.parts != nil || card.note != nil {
+            VStack(alignment: .leading, spacing: 10) {
+                if let n = card.progress { CalibrationDots(done: n, text: card.progressText) }
+                if let parts = card.parts { PartsList(parts: parts) }
+                if let note = card.note {
+                    Text(note).scaledFont(13).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.top, 14)
         }
     }
 }
@@ -94,49 +237,6 @@ struct DesignCard<Content: View>: View {
 }
 
 // MARK: - Recovery
-
-struct RecoveryHero: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let card: Today.RecoveryCard
-    let hero: Today.Hero
-    let title: String
-    var calm = false
-
-    var body: some View {
-        DesignCard(glow: Theme.accent, glowCenter: UnitPoint(x: 0.5, y: 0.18), glowStrength: 0.30, radius: 26,
-                   padding: EdgeInsets(top: 16, leading: 16, bottom: 14, trailing: 16)) {
-            HStack {
-                Caption(text: title)
-                Spacer()
-                if let morning = hero.morning {
-                    Text(morning).scaledFont(11, .semibold).monospacedDigit().foregroundStyle(Theme.secondary)
-                }
-            }
-            HeroArc(position: card.position, word: card.word, evidence: card.evidence, below: hero.below, above: hero.above,
-                    style: ArcStyle(card.state))
-                .frame(width: 300, height: 176)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 4)
-            if let n = card.progress {
-                CalibrationDots(done: n, text: card.progressText).padding(.top, 8)
-            }
-            if let parts = card.parts {
-                PartsList(parts: parts).padding(.top, 8)
-            }
-            LazyVGrid(columns: flexibleColumns(2, spacing: 8, typeSize), spacing: 8) {
-                ForEach(card.chips, id: \.name) { ChipView(chip: $0, calm: calm) }
-            }
-            .padding(.top, 12)
-            if let note = card.note {
-                Text(note)
-                    .scaledFont(13)
-                    .foregroundStyle(Theme.secondary)
-                    .padding(.top, 10)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-}
 
 /// How the arc is drawn: the usual range solid, a provisional one dashed while it calibrates, nothing without data.
 enum ArcStyle {
@@ -301,93 +401,12 @@ struct PartsList: View {
     }
 }
 
-struct ChipView: View {
-    @EnvironmentObject var model: AppModel
-    let chip: Today.Chip
-    var calm = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Caption(text: chip.name)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                if calm {
-                    Text(chip.zone.map { Words.zone($0, model.lang).capitalizedFirst(model.lang) } ?? "–")
-                        .scaledFont(17, .bold).foregroundStyle(Theme.label)
-                } else {
-                    Text(chip.value ?? "–").scaledFont(20, .bold).monospacedDigit().foregroundStyle(Theme.label)
-                        .contentTransition(.numericText())
-                    Text(chip.unit).scaledFont(12, .semibold).foregroundStyle(Theme.secondary)
-                }
-            }
-            .padding(.top, 4)
-            GeometryReader { g in
-                let w = g.size.width
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.track).frame(height: 4)
-                    if chip.banded {
-                        Capsule().fill(Theme.accent).frame(width: w / 3, height: 4).offset(x: w / 3)
-                    }
-                    if let dot = chip.dot {
-                        Circle().fill(.white)
-                            .overlay(Circle().stroke(Theme.card2, lineWidth: 2))
-                            .frame(width: 10, height: 10)
-                            .offset(x: dot * w - 5)
-                    }
-                }
-                .frame(height: 10)
-            }
-            .frame(height: 10)
-            .padding(.top, 8)
-            .accessibilityHidden(true)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card2, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        // An input missing tonight: a dashed frame (design B_States), the reason in the note below.
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .stroke(chip.missing ? Color.white.opacity(0.22) : Theme.line,
-                    style: StrokeStyle(lineWidth: 1, dash: chip.missing ? [4, 3] : [])))
-        .accessibilityElement(children: .combine)
-    }
-}
-
 extension String {
     /// "alışılmış" → "Alışılmış".
     func capitalizedFirst(_ lang: Language) -> String { prefix(1).uppercased(with: Locale(identifier: lang.rawValue)) + dropFirst() }
 }
 
 // MARK: - Sleep and Load
-
-struct SleepTileView: View {
-    let tile: Today.SleepTile
-    /// The calm view's word in place of the duration.
-    var word: String? = nil
-
-    var body: some View {
-        DesignCard(glow: Theme.sleep, glowStrength: 0.20) {
-            Caption(text: tile.caption)
-            if let word {
-                Text(word).scaledFont(22, .heavy).foregroundStyle(Theme.label)
-                    .lineLimit(1).minimumScaleFactor(0.6).padding(.top, 6)
-            } else {
-                Text(tile.value ?? "–").scaledFont(38, .heavy).monospacedDigit().tracking(-1)
-                    .foregroundStyle(Theme.label).padding(.top, 6)
-                    .contentTransition(.numericText())
-                Text(tile.detail ?? " ").scaledFont(12, .semibold).foregroundStyle(Theme.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.8).padding(.top, 2)
-            }
-            StagesBar(stages: tile.stages).frame(height: 26).padding(.top, 12)
-            HStack {
-                Text(tile.onset ?? "")
-                Spacer()
-                Text(tile.wake ?? "")
-            }
-            .scaledFont(11).monospacedDigit().foregroundStyle(Theme.secondary)
-            .padding(.top, 6)
-        }
-    }
-}
 
 /// Last night's stages as bars hanging from the top: the deeper the stage, the longer the bar.
 struct StagesBar: View {
@@ -426,50 +445,6 @@ struct StagesBar: View {
         case .rem: return Color(hex: 0x7FD0DC)
         case .awake: return Color(hex: 0x5B6070)
         default: return Theme.sleep.opacity(0.6)
-        }
-    }
-}
-
-struct LoadTileView: View {
-    @EnvironmentObject var model: AppModel
-    let tile: Today.LoadTile
-    /// The calm view's word in place of the week's load.
-    var word: String? = nil
-
-    var body: some View {
-        DesignCard(glow: Theme.load, glowStrength: 0.22) {
-            Caption(text: tile.caption)
-            if let word {
-                Text(word).scaledFont(22, .heavy).foregroundStyle(Theme.label)
-                    .lineLimit(2).minimumScaleFactor(0.6).padding(.top, 6)
-            } else {
-                Text(tile.value ?? "–").scaledFont(38, .heavy).monospacedDigit().tracking(-1)
-                    .foregroundStyle(Theme.label).padding(.top, 6)
-                    .contentTransition(.numericText())
-                Text(tile.detail ?? " ").scaledFont(12, .semibold).monospacedDigit().foregroundStyle(Theme.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.8).padding(.top, 2)
-            }
-            GeometryReader { g in
-                HStack(alignment: .bottom, spacing: 5) {
-                    ForEach(tile.bars.indices, id: \.self) { i in
-                        UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 2, bottomTrailingRadius: 2, topTrailingRadius: 4)
-                            .fill(i == tile.bars.count - 1 ? Theme.load.opacity(0.45) : Theme.load)
-                            .frame(height: g.size.height * (tile.bars[i] ?? 0.04))
-                    }
-                }
-                .frame(maxHeight: .infinity, alignment: .bottom)
-            }
-            .frame(height: 44)
-            .padding(.top, 8)
-            .chartAccessibility(model.tr ? "Son 7 günün yükü" : "Load of the last 7 days",
-                                model.tr ? "Her gün için bir çubuk; sağdaki bugün." : "One bar for each day; today on the right.")
-            HStack {
-                Text(tile.first)
-                Spacer()
-                Text(tile.last)
-            }
-            .scaledFont(11).foregroundStyle(Theme.secondary)
-            .padding(.top, 6)
         }
     }
 }

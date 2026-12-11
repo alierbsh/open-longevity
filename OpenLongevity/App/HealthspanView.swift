@@ -4,15 +4,33 @@ import SwiftUI
 struct HealthspanView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @EnvironmentObject var model: AppModel
+    /// Contributions left out of Body Age for a look at where it would stand without them, by name.
+    @State private var off: Set<String> = []
+
+    /// The scene: the years as arcs, a little taller than Today's.
+    func hero(_ page: HealthspanPage) -> ((CGSize) -> AnyView)? {
+        guard let rings = page.rings else { return nil }
+        let off = off
+        return { size in
+            AnyView(RingsHero(page: page, rings: rings, off: off, size: CGSize(width: size.width, height: size.height + 40)))
+        }
+    }
 
     var body: some View {
-        Screen(model.tr ? "Uzun vade" : "Healthspan") {
-            if let page = model.board?.healthspan {
-                Hero(page: page)
-                Caption(text: page.contributionsTitle).padding(.top, 6)
-                ContributionsCard(page: page)
+        let page = model.board?.healthspan
+        Screen(model.tr ? "Uzun vade" : "Healthspan", hero: page.flatMap(hero)) {
+            if let page {
+                // A board saved before the arcs: the card, until the next update.
+                if page.rings == nil { Hero(page: page) }
+                SectionTitle(title: page.contributionsTitle,
+                             note: page.value == nil ? nil : (model.tr ? "Birine dokun, o sayılmasaydı nerede duracağını gör."
+                                                                       : "Touch one to see where you would stand without it."))
+                    .padding(.bottom, -8)
+                ContributionsCard(page: page, off: $off)
+                Text(page.status).font(.footnote).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
                 if let direction = page.direction {
-                    Caption(text: page.directionTitle).padding(.top, 6)
+                    SectionTitle(title: page.directionTitle).padding(.bottom, -8)
                     DesignCard(padding: EdgeInsets(top: 14, leading: 12, bottom: 12, trailing: 12)) {
                         HStack(spacing: 8) {
                             let favorable = page.directionFavorable ?? true
@@ -40,7 +58,7 @@ struct HealthspanView: View {
                     }
                 }
                 if page.value != nil {
-                    Caption(text: page.changesTitle).padding(.top, 6)
+                    SectionTitle(title: page.changesTitle).padding(.bottom, -8)
                     if page.changes.isEmpty {
                         Card { Text(page.noChange ?? "").font(.footnote).foregroundStyle(Theme.soft) }
                     } else {
@@ -145,7 +163,9 @@ private struct AxisStrip: View {
 /// The contributions as one diverging chart: in the person's favour to the left of the zero line, against them to
 /// the right, every row on the same axis, whose ends the header names.
 private struct ContributionsCard: View {
+    @EnvironmentObject var model: AppModel
     let page: HealthspanPage
+    @Binding var off: Set<String>
 
     var body: some View {
         let span = page.contributionSpan ?? 1
@@ -154,10 +174,20 @@ private struct ContributionsCard: View {
                 ContributionScale(favor: favor, against: against)
             }
             ForEach(Array(page.contributions.enumerated()), id: \.offset) { i, c in
-                ContributionRow(c: c, span: span)
+                // A touch leaves the row out: the bright arc above moves to where Body Age would stand without it.
+                Button {
+                    if off.contains(c.name) { off.remove(c.name) } else { off.insert(c.name) }
+                } label: {
+                    ContributionRow(c: c, span: span).opacity(off.contains(c.name) ? 0.4 : 1).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(page.value == nil || c.years == nil || c.years == 0)
+                .accessibilityAddTraits(off.contains(c.name) ? .isSelected : [])
+                .accessibilityHint(model.tr ? "Bu sayılmadan Body Age’i gösterir" : "Shows Body Age without it")
                 if i < page.contributions.count - 1 { Divider().overlay(Theme.line) }
             }
         }
+        .sensoryFeedback(.selection, trigger: off)
     }
 }
 

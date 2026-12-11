@@ -13,6 +13,8 @@ public struct Board: Sendable, Codable {
     /// The pages behind Today's cards.
     public let details: Details
     public let settings: SettingsPage
+    /// Today's hero: the last nights on the band of the usual range (nil on a board saved before it).
+    public let trail: Trail?
 
     /// `updatedAt` is the engine-clock time of the update; `shifts` the permutations behind Trends.
     /// `stages` and `night`: last night's sleep stages and heart rate, from the samples the last update read
@@ -36,6 +38,7 @@ public struct Board: Sendable, Codable {
         details = Details(p, snapshot: s, today: today, trends: trends, firstDay: firstDay, day: day, workouts: workouts,
                           stages: stages, night: night, updatedAt: updatedAt, samples: samples, lang)
         settings = SettingsPage(p, firstDay: firstDay, day: day, lang)
+        trail = Trail(p, firstDay: firstDay, day: day, lang)
     }
 
     public init(_ ledger: Ledger, profile: Profile, day: Int, updatedAt: Int?, stages: [Nights.Span]? = nil,

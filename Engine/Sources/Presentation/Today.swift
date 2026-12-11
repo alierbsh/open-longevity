@@ -17,6 +17,9 @@ public struct Today: Sendable, Codable {
         /// Where tonight sits on the chip's small scale (−3…3 spreads as 0…1); the usual range is its middle third.
         public let dot: Double?
         public let banded: Bool
+        /// The usual range's two ends as written ("44", "56"), for a row that labels them.
+        public var low: String? = nil
+        public var high: String? = nil
     }
 
     public struct RecoveryCard: Sendable, Codable {
@@ -211,7 +214,7 @@ public struct Today: Sendable, Codable {
         }
         return Chip(input: i, name: Words.input(i, lang), value: show(v), unit: unit, usual: usual,
                     zone: r.z.map { Words.zone($0) }, missing: false, dot: r.z.map { (min(max($0, -3), 3) + 3) / 6 },
-                    banded: r.low != nil && r.high != nil)
+                    banded: r.low != nil && r.high != nil, low: r.low.map(show), high: r.high.map(show))
     }
 
     // MARK: - Sleep
@@ -306,9 +309,10 @@ public struct Today: Sendable, Codable {
 
     static let typicalNearMinutes = 10.0
 
-    static func sentence(_ s: Snapshot, _ lang: Language) -> String {
+    static func sentence(_ s: Snapshot, _ lang: Language) -> String { sentence(s.recovery, s.sleep, lang) }
+
+    static func sentence(_ r: Snapshot.RecoveryCard, _ sleep: Snapshot.SleepCard, _ lang: Language) -> String {
         let tr = lang == .tr
-        let r = s.recovery
         switch r.state {
         case .noData:
             return tr ? "Dün geceden veri yok." : "No data from last night."
@@ -347,7 +351,7 @@ public struct Today: Sendable, Codable {
             first = tr ? "\(trPart("Uyku nabzın", hr)), \(trPart(hrv == nil ? "HRV" : "HRV’n", hrv))."
                        : "\(enPart("Your sleeping heart rate", hr, "its")); \(enPart(hrv == nil ? "HRV" : "your HRV", hrv, "its"))."
         }
-        guard let m = s.sleep.minutesAsleep, let t = s.sleep.typicalMinutes else { return first }
+        guard let m = sleep.minutesAsleep, let t = sleep.typicalMinutes else { return first }
         let diff = m - t, n = Int(abs(diff).rounded())
         let second: String
         if abs(diff) < typicalNearMinutes {

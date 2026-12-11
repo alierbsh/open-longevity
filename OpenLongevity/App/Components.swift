@@ -167,51 +167,81 @@ struct PlainDetail: Hashable {
     let kind: DetailKind
 }
 
-/// Shared frame of the three tabs (design): a big title with the settings button beside it, an optional line
-/// above the title, pull to refresh. The navigation bar stays hidden on the tab itself; pages pushed from it
-/// have their own. Today adds the day pill.
+/// Shared frame of the three tabs: the tab's scene edge to edge under the status bar, with the date (or the tab's
+/// name) and the settings button over it, then the rows and cards; pull to refresh. The navigation bar stays
+/// hidden on the tab itself; pages pushed from it have their own.
 struct Screen<Content: View>: View {
     @EnvironmentObject var model: AppModel
     let title: String
     let subtitle: String?
     let days: Bool
+    /// The scene at the top, for the size the screen gives it (it may make itself taller).
+    let hero: ((CGSize) -> AnyView)?
+    /// Beside the settings button: Today's way back to today.
+    let accessory: AnyView?
     let content: Content
     @State private var settings = false
     @State private var path = NavigationPath()
     @State private var position = ScrollPosition(edge: .top)
     @Namespace private var zoom
 
-    init(_ title: String, subtitle: String? = nil, days: Bool = false, @ViewBuilder _ content: () -> Content) {
+    init(_ title: String, subtitle: String? = nil, days: Bool = false, hero: ((CGSize) -> AnyView)? = nil, accessory: AnyView? = nil,
+         @ViewBuilder _ content: () -> Content) {
         self.title = title
         self.subtitle = subtitle
         self.days = days
+        self.hero = hero
+        self.accessory = accessory
         self.content = content()
     }
 
+    /// A scene's height on a screen this tall: about three fifths of it.
+    static func heroHeight(_ screen: CGFloat) -> CGFloat { min(max((screen * 0.62).rounded(), 500), 600) }
+
     var body: some View {
-        NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    header
-                    StatusBanner()
-                    content
+        GeometryReader { outer in
+            let top = outer.safeAreaInsets.top
+            let screen = outer.size.height + top + outer.safeAreaInsets.bottom
+            NavigationStack(path: $path) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let hero {
+                            hero(CGSize(width: outer.size.width, height: Self.heroHeight(screen)))
+                                .overlay(alignment: .top) { header(overScene: true).padding(.top, top + 6) }
+                        }
+                        VStack(alignment: .leading, spacing: 12) {
+                            if hero == nil { header(overScene: false) }
+                            StatusBanner()
+                            content
+                        }
+                        .padding(.horizontal, hero == nil ? 16 : 20)
+                        .padding(.bottom, 32)
+                    }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 32)
+                .scrollPosition($position)
+                .ignoresSafeArea(edges: hero == nil ? [] : .top)
+                // Rows scrolling up under the clock fade into the night first.
+                .overlay(alignment: .top) {
+                    if hero != nil {
+                        LinearGradient(colors: [Theme.night, Theme.night.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: top + 14)
+                            .ignoresSafeArea(edges: .top)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .background(ScreenBackground())
+                // Hidden here, but the back button of pushed pages reads it.
+                .navigationTitle(title)
+                .toolbar(.hidden, for: .navigationBar)
+                .refreshable { await model.refresh() }
+                .sheet(isPresented: $settings) { SettingsView().environmentObject(model) }
+                .environment(\.zoomSpace, zoom)
+                // At the stack's root, where it stays put while the cards above it update.
+                .navigationDestination(for: DetailKind.self) { kind in
+                    DetailView(kind: kind).navigationTransition(.zoom(sourceID: kind, in: zoom))
+                }
+                .navigationDestination(for: PlainDetail.self) { DetailView(kind: $0.kind) }
             }
-            .scrollPosition($position)
-            .background(ScreenBackground())
-            // Hidden here, but the back button of pushed pages reads it.
-            .navigationTitle(title)
-            .toolbar(.hidden, for: .navigationBar)
-            .refreshable { await model.refresh() }
-            .sheet(isPresented: $settings) { SettingsView().environmentObject(model) }
-            .environment(\.zoomSpace, zoom)
-            // At the stack's root, where it stays put while the cards above it update.
-            .navigationDestination(for: DetailKind.self) { kind in
-                DetailView(kind: kind).navigationTransition(.zoom(sourceID: kind, in: zoom))
-            }
-            .navigationDestination(for: PlainDetail.self) { DetailView(kind: $0.kind) }
         }
         .task {
             // The README's pictures: a page over Today, or a tab's lower cards.
@@ -225,32 +255,43 @@ struct Screen<Content: View>: View {
         }
     }
 
-    var header: some View {
-        HStack(alignment: .bottom) {
+    @ViewBuilder func header(overScene: Bool) -> some View {
+        HStack(alignment: overScene ? .center : .bottom) {
             VStack(alignment: .leading, spacing: 2) {
-                if let subtitle {
-                    Text(subtitle).scaledFont(13, .semibold).monospacedDigit().foregroundStyle(Theme.secondary)
+                if overScene {
+                    Text(title).scaledFont(17, .semibold).foregroundStyle(Theme.label)
+                        .contentTransition(.numericText())
+                    // Sample data says so under the date; otherwise when it was last updated.
+                    let line = model.source == .demo && !ScreenshotMode.on ? (model.tr ? "örnek veri" : "sample data") : subtitle
+                    if let line {
+                        Text(line).scaledFont(13).monospacedDigit().foregroundStyle(Theme.secondary)
+                    }
+                } else {
+                    if let subtitle {
+                        Text(subtitle).scaledFont(13, .semibold).monospacedDigit().foregroundStyle(Theme.secondary)
+                            .contentTransition(.numericText())
+                    }
+                    Text(title).scaledFont(34, .heavy).foregroundStyle(Theme.label)
                         .contentTransition(.numericText())
                 }
-                Text(title).scaledFont(34, .heavy).foregroundStyle(Theme.label)
-                    .contentTransition(.numericText())
             }
             Spacer(minLength: 8)
-            if !ScreenshotMode.on { DemoBadge().padding(.bottom, 8) }
-            if days { DayPill().padding(.bottom, 2) }
+            if !overScene, !ScreenshotMode.on { DemoBadge().padding(.bottom, 8) }
+            if let accessory { accessory }
             Button { settings = true } label: {
                 Image(systemName: "slider.horizontal.3")
                     .scaledFont(17, .medium)
                     .foregroundStyle(Theme.label)
                     .frame(width: 40, height: 40)
             }
-            // Glass only on what floats over the page: this button and the day pill, never the cards.
+            // Glass only on what floats over the page: this button, the lens's label, the way back to today.
             .glassEffect(.regular.interactive(), in: Circle())
             .accessibilityLabel(model.tr ? "Ayarlar" : "Settings")
-            .padding(.bottom, 2)
+            .padding(.bottom, overScene ? 0 : 2)
         }
-        .padding(.horizontal, 4)
-        .padding(.top, 10)
+        .padding(.horizontal, overScene ? 20 : 4)
+        .padding(.top, overScene ? 0 : 10)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 

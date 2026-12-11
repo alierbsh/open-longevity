@@ -117,26 +117,45 @@ extension Pipeline {
                 .dayRHR: nights.map { $0 >= 1 && $0 - 1 < daytime.dayRHR.count ? daytime.dayRHR[$0 - 1] : nil }]
     }
 
+    /// One day's Recovery card alone (Today's trail reads fourteen days of these three, without the rest of a snapshot).
+    public func recoveryCard(on d: Int) -> Snapshot.RecoveryCard {
+        precondition(recovery.indices.contains(d), "day \(d) is outside the pipeline's days")
+        let r = recovery[d]
+        return .init(state: r.status, value: r.composite, level: r.level, inputs: r.inputs, inputStates: r.state,
+                     readings: Dictionary(uniqueKeysWithValues: Recovery.Input.allCases.map { k in
+                         (k, Snapshot.Reading(value: r.values[k], low: r.usual[k]?.lowerBound, high: r.usual[k]?.upperBound,
+                                              z: r.z[k], state: r.state[k] ?? .noData))
+                     }),
+                     rangeNights: r.n[.sleepHR] ?? 0,
+                     hrvWindows: r.hrv.windows, hrvNights: r.hrv.nights,
+                     eveningContext: daytime.eveningZ[d].map { $0 >= Daytime.eveningContextZ })
+    }
+
+    public func sleepCard(on d: Int) -> Snapshot.SleepCard {
+        precondition(sleep.indices.contains(d), "day \(d) is outside the pipeline's days")
+        let s = sleep[d]
+        return .init(state: s.status, minutesAsleep: nights.main[d]?.tst, typicalMinutes: s.typical, targetMinutes: s.target,
+                     balance7: s.balanceTypical, regularity14: s.sri14, onsetSpread14: s.onsetSD14, brokenNight: s.broken,
+                     onset: nights.main[d]?.onset, wake: nights.main[d]?.wake)
+    }
+
+    public func loadCard(on d: Int) -> Snapshot.LoadCard {
+        precondition(daytime.load.indices.contains(d), "day \(d) is outside the pipeline's days")
+        let l = daytime.load[d]
+        return .init(state: l.status, today: l.load, week: l.week, bandLow: l.bandLow, bandHigh: l.bandHigh,
+                     todayLow: l.todayLow, todayHigh: l.todayHigh, label: l.label,
+                     maxHR: daytime.hrMax, maxHRObserved: daytime.hrMaxObserved,
+                     recent: (d - 6...d).map { $0 >= 0 ? daytime.load[$0].load : nil })
+    }
+
     public func snapshot(on d: Int, direction: Bool = true) -> Snapshot {
         precondition(recovery.indices.contains(d), "day \(d) is outside the pipeline's days")
-        let r = recovery[d], s = sleep[d], l = daytime.load[d], m = monitor[d]
+        let m = monitor[d]
         return Snapshot(
             day: d,
-            recovery: .init(state: r.status, value: r.composite, level: r.level, inputs: r.inputs, inputStates: r.state,
-                            readings: Dictionary(uniqueKeysWithValues: Recovery.Input.allCases.map { k in
-                                (k, Snapshot.Reading(value: r.values[k], low: r.usual[k]?.lowerBound, high: r.usual[k]?.upperBound,
-                                                     z: r.z[k], state: r.state[k] ?? .noData))
-                            }),
-                            rangeNights: r.n[.sleepHR] ?? 0,
-                            hrvWindows: r.hrv.windows, hrvNights: r.hrv.nights,
-                            eveningContext: daytime.eveningZ[d].map { $0 >= Daytime.eveningContextZ }),
-            sleep: .init(state: s.status, minutesAsleep: nights.main[d]?.tst, typicalMinutes: s.typical, targetMinutes: s.target,
-                         balance7: s.balanceTypical, regularity14: s.sri14, onsetSpread14: s.onsetSD14, brokenNight: s.broken,
-                         onset: nights.main[d]?.onset, wake: nights.main[d]?.wake),
-            load: .init(state: l.status, today: l.load, week: l.week, bandLow: l.bandLow, bandHigh: l.bandHigh,
-                        todayLow: l.todayLow, todayHigh: l.todayHigh, label: l.label,
-                        maxHR: daytime.hrMax, maxHRObserved: daytime.hrMaxObserved,
-                        recent: (d - 6...d).map { $0 >= 0 ? daytime.load[$0].load : nil }),
+            recovery: recoveryCard(on: d),
+            sleep: sleepCard(on: d),
+            load: loadCard(on: d),
             daytime: .init(state: daytime.status[d], restingHR: daytime.dayRHR[d], stripEpisodes: daytime.stripEpisodes[d],
                            still: daytime.stillKind, hours: Daytime.hours(daytime.parts, day: d)),
             monitor: .init(state: m.status, vitals: m.vitals, out: m.outCount, flag: m.flag,
