@@ -108,6 +108,27 @@ final class SyncTests: XCTestCase {
     }
 
     /// The day pill: an earlier day's Today and detail pages, worded for that day.
+    /// The Recovery page's rows say what Today's rows say: the same side, and "well" beyond two spreads.
+    func testInputRowsCarryTodaysSide() throws {
+        let person = SyntheticHealth(days: 200, seed: 7)
+        let p = Pipeline(person.raw, age: 30, female: false)
+        var seen = Set<Int>()
+        for day in stride(from: 60, to: 200, by: 10) {
+            let board = Board(p, workouts: person.raw.workouts, firstDay: person.raw.firstDay, day: day, updatedAt: nil, .en)
+            let night = try XCTUnwrap(Trail(p, firstDay: person.raw.firstDay, day: day, .en).nights.last)
+            for (row, measure) in zip(board.details.recovery.inputs, night.measures) {
+                XCTAssertEqual(row.side, measure.side, "\(row.name) on day \(day)")
+                guard let side = row.side else { continue }
+                seen.insert(side)
+                let far = row.zone == .far
+                let expected = side == 0 ? "usual" : (far ? "well " : "") + (side > 0 ? "above" : "below") + " usual"
+                XCTAssertEqual(row.tag, expected)
+            }
+        }
+        // The sample person's nights fall on every side over these weeks.
+        XCTAssertEqual(seen, [-1, 0, 1])
+    }
+
     func testDayPages() throws {
         let raw = Self.person.raw
         var ledger = Ledger(firstDay: raw.firstDay, sleep: raw.sleep, age: 30)

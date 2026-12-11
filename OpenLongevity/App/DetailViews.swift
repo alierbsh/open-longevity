@@ -408,12 +408,6 @@ struct InputRowView: View {
     let row: Details.InputRow
     var title = ""
 
-    /// Where the newest night sits against the band: under it, inside it, over it.
-    var side: Int? {
-        guard let v = row.series.points.last ?? nil, let lo = row.series.bandLow, let hi = row.series.bandHigh else { return nil }
-        return v > hi ? 1 : (v < lo ? -1 : 0)
-    }
-
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                                                   : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
@@ -430,8 +424,8 @@ struct InputRowView: View {
                 }
                 if let tag = row.tag {
                     HStack(spacing: 5) {
-                        StateMark(side: side).fill(Theme.state(side)).frame(width: 7, height: 7)
-                        Text(tag).scaledFont(12).foregroundStyle(Theme.state(side))
+                        StateMark(side: row.side).fill(Theme.state(row.side)).frame(width: 7, height: 7)
+                        Text(tag).scaledFont(12).foregroundStyle(Theme.state(row.side))
                     }
                     .padding(.top, 2)
                 }

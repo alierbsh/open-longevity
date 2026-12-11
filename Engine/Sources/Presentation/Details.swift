@@ -76,6 +76,9 @@ public struct Details: Sendable, Codable {
         public let tag: String?
         public let zone: Words.Zone?
         public let series: Series
+        /// Under the usual range, inside it, over it (−1, 0, 1), as Today's row marks it; nil without a place. The
+        /// value is the pooled one Recovery reads, so this is not always where the chart's last night sits.
+        public var side: Int? = nil
     }
 
     public struct NightCurve: Sendable, Codable, Equatable {
@@ -338,9 +341,19 @@ public struct Details: Sendable, Codable {
                 }
                 return unit.isEmpty ? text : text + " " + unit
             }
-            return InputRow(name: Words.input(i, lang), value: chip?.value, unit: unit, range: chip?.usual,
-                            tag: chip?.zone.map { Words.zone($0, lang) }, zone: chip?.zone,
-                            series: Series.make(shown, band: band, labels: nightLabels, show: show, latest: lastNight, lang))
+            // The row's word as Today writes it, with "well" once it is beyond two spreads.
+            let side = chip.flatMap { Trail.measure($0, lang).side }
+            var tag = chip?.zone.map { Words.zone($0, lang) }
+            if let side, side != 0 {
+                let far = chip?.zone == .far
+                tag = tr ? "alışılmışın " + (far ? "çok " : "") + (side > 0 ? "üstünde" : "altında")
+                         : (far ? "well " : "") + (side > 0 ? "above" : "below") + " usual"
+            }
+            var row = InputRow(name: Words.input(i, lang), value: chip?.value, unit: unit, range: chip?.usual,
+                               tag: tag, zone: chip?.zone,
+                               series: Series.make(shown, band: band, labels: nightLabels, show: show, latest: lastNight, lang))
+            row.side = side
+            return row
         }
 
         // Through the night: 5-minute heart rate with deep sleep shaded.
