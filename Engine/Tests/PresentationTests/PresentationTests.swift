@@ -254,15 +254,67 @@ final class LongTermAndTrendsTests: XCTestCase {
             ageExtrapolated: ageExtrapolated, inputs: inputs, suggestions: Healthspan.suggestions(inputs, age: 30, female: false))
     }
 
+    /// The hero's picture: an arc a year, the person's age dashed, Body Age and its range among them.
+    func testBodyAgeRings() throws {
+        let tr = HealthspanPage(Self.reading(), age: 30.6, female: false, .tr)
+        let en = HealthspanPage(Self.reading(), age: 30.6, female: false, .en)
+        let r = try XCTUnwrap(tr.rings)
+        XCTAssertEqual(r.age, 30)
+        XCTAssertEqual(try XCTUnwrap(r.body), 29.2, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(r.low), 28.068629150101522, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(r.high), 29.5, accuracy: 1e-9)
+        XCTAssertTrue(r.favorable)
+        XCTAssertEqual(r.legend, ["Body Age", "yaşın 30", "her yay bir yıl"])
+        XCTAssertEqual(en.rings?.legend, ["Body Age", "age 30", "each arc is a year"])
+        // Written under the baseline: the person's own age, then the decades with room beside it.
+        XCTAssertEqual(r.ticks.map(\.years), [30, 20, 10])
+        XCTAssertEqual(r.ticks.map(\.own), [true, false, false])
+        // Radii: nothing at zero, the edge beyond everything drawn, later years further out and wider apart.
+        XCTAssertEqual(r.radius(0), 0)
+        XCTAssertEqual(r.radius(r.outer), 1, accuracy: 1e-12)
+        XCTAssertLessThan(r.radius(30), 1)
+        XCTAssertLessThan(r.radius(29.2), r.radius(30), "in the person's favour: inside the dashed arc")
+        for year in 1..<30 {
+            XCTAssertLessThan(r.radius(Double(year)), r.radius(Double(year + 1)))
+            XCTAssertLessThan(r.radius(Double(year)) - r.radius(Double(year - 1)), r.radius(Double(year + 1)) - r.radius(Double(year)) + 1e-12)
+        }
+        // Against the person: outside the dashed arc, and the edge moves out to hold the range.
+        let against = HealthspanPage.Rings(age: 52, body: 54.6, low: 53.5, high: 55.9, .tr)
+        XCTAssertFalse(against.favorable)
+        XCTAssertGreaterThan(against.radius(54.6), against.radius(52))
+        XCTAssertLessThan(against.radius(55.9), 1)
+        XCTAssertEqual(against.ticks.map(\.years), [52, 40, 30, 20, 10], "50 has no room beside 52")
+        // A long life: the first decades are too close to each other to write.
+        XCTAssertEqual(HealthspanPage.Rings(age: 78, body: 74.2, low: 72.9, high: 75.6, .en).ticks.map(\.years), [78, 70, 60, 50, 40, 30])
+        XCTAssertEqual(HealthspanPage.Rings(age: 22, body: 21.3, low: 20.1, high: 21.9, .en).ticks.map(\.years), [22, 20, 10])
+        XCTAssertEqual(HealthspanPage.Rings(age: 40, .en).ticks.map(\.years), [40, 30, 20, 10])
+        // A range always holds its estimate, whatever it is given.
+        let odd = HealthspanPage.Rings(age: 30, body: 29, low: 29.5, high: 28, .en)
+        XCTAssertEqual(odd.low, 29); XCTAssertEqual(odd.high, 29)
+        // No number yet: the years alone.
+        let reading = Healthspan.Reading(
+            assessment: .init(state: .calibrating, value: nil, low: nil, high: nil, contributions: [:], missing: [], early: false),
+            historyDays: 12, windowDays: nil, direction: nil, kgDefault: false, ageExtrapolated: true, inputs: nil, suggestions: [])
+        let waiting = HealthspanPage(reading, age: 30, female: false, .tr)
+        XCTAssertNil(waiting.value)
+        XCTAssertEqual(waiting.rings?.age, 30)
+        XCTAssertNil(waiting.rings?.body)
+        XCTAssertEqual(waiting.rings?.favorable, true)
+        // The picture survives the saved board.
+        let saved = try JSONDecoder().decode(HealthspanPage.self, from: JSONEncoder().encode(tr))
+        XCTAssertEqual(saved.rings, r)
+    }
+
     func testHealthspanPage() {
         let tr = HealthspanPage(Self.reading(), age: 30, female: false, .tr)
         let en = HealthspanPage(Self.reading(), age: 30, female: false, .en)
-        // Health age for every age (decision of 9 December 2026); at 30 the interval is wider and a note says why.
-        XCTAssertEqual(tr.sentence, "Son 180 gün, sağlık yaşın yaklaşık 29,2 (aralık 28,1 – 29,5); önerilere uyan birine göre 0,8 yıl lehine.")
-        XCTAssertEqual(en.sentence, "Over the last 180 days, your health age is about 29.2 (range 28.1 – 29.5), 0.8 years in your favor compared with someone meeting the guidelines.")
+        // Body Age for every age (decision of 9 December 2026); at 30 the interval is wider and a note says why.
+        XCTAssertEqual(tr.sentence, "Son 180 gün, Body Age’in yaklaşık 29,2 (aralık 28,1 – 29,5); önerilere uyan birine göre 0,8 yıl lehine.")
+        XCTAssertEqual(en.sentence, "Over the last 180 days, your Body Age is about 29.2 (range 28.1 – 29.5), 0.8 years in your favor compared with someone meeting the guidelines.")
         XCTAssertEqual(tr.value, "29,2")
-        XCTAssertEqual(tr.label, "sağlık yaşı")
-        XCTAssertEqual(en.label, "health age")
+        // The name is the same in both languages (11 December 2026).
+        XCTAssertEqual(tr.label, "Body Age")
+        XCTAssertEqual(en.label, "Body Age")
         XCTAssertEqual(tr.range, "aralık 28,1 – 29,5")
         XCTAssertEqual(en.range, "range 28.1 – 29.5")
         XCTAssertEqual(tr.difference, "yaşın 30 · 0,8 yıl lehine")

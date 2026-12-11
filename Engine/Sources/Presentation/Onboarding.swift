@@ -99,7 +99,7 @@ public struct Onboarding: Sendable {
                .load: "Your heart-rate load, against your usual week.",
                .healthspan: "Your habits, against someone meeting the guidelines."]
         sampleHealthAge = Format.number(28.8, decimals: 1, lang)
-        sampleHealthAgeLabel = tr ? "sağlık yaşı" : "health age"
+        sampleHealthAgeLabel = HealthspanPage.bodyAge
 
         permissionCaption = tr ? "İzin" : "Permission"
         permissionTitle = tr ? "Apple Health’ten okuması gerekiyor" : "It needs to read from Apple Health"

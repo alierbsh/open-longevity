@@ -1,7 +1,7 @@
 import Engine
 
 /// What widgets and the watch read: words, positions and the few scores the design's widgets show (last
-/// night's sleep, the 7-day load, the health age). No samples and no vital values (research/10, decision 11).
+/// night's sleep, the 7-day load, Body Age). No samples and no vital values (research/10, decision 11).
 /// Small enough to write after every update, readable while the phone is locked.
 public struct Glance: Sendable, Codable, Equatable {
     public let day: Int
@@ -29,13 +29,13 @@ public struct Glance: Sendable, Codable, Equatable {
     /// The 7-day load and each of the last 7 days, oldest first, ending today.
     public var loadWeek: Double?
     public var loadDays: [Double?]?
-    /// Health age with its range, and the completed years it is read against.
+    /// Body Age (the health age) with its range, and the completed years it is read against.
     public var healthAge: Double?
     public var healthAgeLow: Double?
     public var healthAgeHigh: Double?
     public var age: Int?
 
-    /// `age` (years, as Health has it) adds the health age; `lang` is the language the app shows.
+    /// `age` (years, as Health has it) adds Body Age; `lang` is the language the app shows.
     public init(_ s: Snapshot, updated: Int? = nil, age: Double? = nil, lang: Language? = nil) {
         day = s.day
         self.updated = updated
@@ -137,7 +137,7 @@ public struct Glance: Sendable, Codable, Equatable {
         return (first, lang == .tr ? "bugün" : "today")
     }
 
-    /// "21,3" with "sağlık yaşı" / "health age", and "aralık 20,3–21,6" / "range 20.3–21.6".
+    /// "21,3" with "Body Age", and "aralık 20,3–21,6" / "range 20.3–21.6".
     public func healthAgeText(_ lang: Language) -> (value: String, label: String, range: String?)? {
         guard let h = healthAge else { return nil }
         let tr = lang == .tr
@@ -145,7 +145,7 @@ public struct Glance: Sendable, Codable, Equatable {
         if let lo = healthAgeLow, let hi = healthAgeHigh {
             range = (tr ? "aralık " : "range ") + Format.number(lo, decimals: 1, lang) + "–" + Format.number(hi, decimals: 1, lang)
         }
-        return (Format.number(h, decimals: 1, lang), tr ? "sağlık yaşı" : "health age", range)
+        return (Format.number(h, decimals: 1, lang), HealthspanPage.bodyAge, range)
     }
 
     /// On the ±4-year axis (in favor to the left), as shares of its width: the estimate and its range.

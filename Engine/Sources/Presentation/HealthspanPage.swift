@@ -1,10 +1,77 @@
 import Engine
+import Foundation
 
-/// The Healthspan (Uzun vade) page as the approved design writes it, with health age as the hero for every
-/// age (Muhammet's decision, 9 December 2026; under 40 with a wider interval and a note): where the habits of
-/// the window put the person against someone meeting the guidelines, each input's share and what it was, the
-/// direction when it passes its filter, and "What could I change" when every curve agrees.
+/// The Healthspan (Uzun vade) page as the approved design writes it, with Body Age (the health age; named so by
+/// Muhammet, 11 December 2026) as the hero for every age (his decision of 9 December 2026; under 40 with a wider
+/// interval and a note): where the habits of the window put the person against someone meeting the guidelines, each
+/// input's share and what it was, the direction when it passes its filter, and "What could I change" when every
+/// curve agrees.
 public struct HealthspanPage: Sendable, Codable {
+    /// The health age's name on every screen, in both languages.
+    public static let bodyAge = "Body Age"
+
+    /// The hero's picture: the person's years as arcs around one centre, like growth rings. The last whole year is
+    /// the dashed arc; Body Age is the bright one with its range as a band, inside the dashed arc when it is in the
+    /// person's favour and outside when it is against them.
+    public struct Rings: Sendable, Codable, Equatable {
+        public struct Tick: Sendable, Codable, Equatable {
+            public let years: Int
+            /// The person's own age, written brighter; the others are decades.
+            public let own: Bool
+        }
+
+        /// Completed years: one arc each.
+        public let age: Int
+        /// Body Age and its range, in years; nil while there is no number.
+        public let body: Double?
+        public let low: Double?
+        public let high: Double?
+        /// Body Age at or under the person's age (also while there is no number).
+        public let favorable: Bool
+        /// The age at the picture's outer edge.
+        public let outer: Double
+        /// Ages written under the baseline: the person's own, and the decades that have room beside it.
+        public let ticks: [Tick]
+        /// "Body Age", "yaşın 30", "her yay bir yıl".
+        public let legend: [String]
+
+        /// Recent years get more room than early ones.
+        public static let exponent = 1.45
+        /// The least room between two written ages, as a share of the outer radius.
+        static let tickGap = 0.105
+
+        static func radius(_ years: Double, outer: Double) -> Double {
+            outer > 0 ? Foundation.pow(min(max(years, 0) / outer, 1), exponent) : 0
+        }
+
+        /// An age's distance from the centre, as a share of the outer radius.
+        public func radius(_ years: Double) -> Double { Self.radius(years, outer: outer) }
+
+        public init(age: Int, body: Double? = nil, low: Double? = nil, high: Double? = nil, _ lang: Language) {
+            let tr = lang == .tr
+            self.age = age
+            self.body = body
+            // A range always holds its estimate.
+            self.low = body.map { min(low ?? $0, $0) }
+            self.high = body.map { max(high ?? $0, $0) }
+            favorable = (body ?? Double(age)) <= Double(age)
+            let furthest = max(Double(age), self.high ?? 0)
+            let outer = furthest * 1.05 + 0.8
+            self.outer = outer
+            var ticks = [Tick(years: age, own: true)]
+            var last = Self.radius(Double(age), outer: outer)
+            for decade in stride(from: (age / 10) * 10, to: 0, by: -10) where decade != age {
+                let r = Self.radius(Double(decade), outer: outer)
+                if last - r >= Self.tickGap, r >= 0.06 {
+                    ticks.append(Tick(years: decade, own: false))
+                    last = r
+                }
+            }
+            self.ticks = ticks
+            legend = [HealthspanPage.bodyAge, tr ? "yaşın \(age)" : "age \(age)", tr ? "her yay bir yıl" : "each arc is a year"]
+        }
+    }
+
     public struct Contribution: Sendable, Codable, Equatable {
         public let input: Healthspan.Input
         public let name: String
@@ -39,7 +106,7 @@ public struct HealthspanPage: Sendable, Codable {
     public let heading: String
     /// The whole reading in one sentence, for VoiceOver and sharing.
     public let sentence: String
-    /// The hero: health age ("20,8") with its label and range.
+    /// The hero: Body Age ("20,8") with its label and range.
     public let value: String?
     public let label: String?
     public let range: String?
@@ -48,6 +115,8 @@ public struct HealthspanPage: Sendable, Codable {
     /// Under 40 only: the estimate is extrapolated.
     public let ageNote: String?
     public let position: Position?
+    /// The hero's picture; without a Body Age while there is no number, nil only for an age under a year.
+    public var rings: Rings? = nil
     /// Ends of the hero's axis ("4 yıl lehine", "4 yıl aleyhine"); zero sits in the middle.
     public let axisFavor: String
     public let axisAgainst: String
@@ -136,6 +205,9 @@ public struct HealthspanPage: Sendable, Codable {
         directionDetail = r.direction?.input.map { i in
             tr ? "son 4 hafta · en çok \(Self.lower(i, lang))" : "last 4 weeks · mostly \(Self.lower(i, lang))"
         }
+        // Completed years, so the hero adds up with the age the person knows.
+        let years = Int(age.rounded(.down))
+        if years >= 1 { rings = Rings(age: years, lang) }
         switch a.state {
         case .calibrating:
             let n = min(r.historyDays, 30)
@@ -158,9 +230,8 @@ public struct HealthspanPage: Sendable, Codable {
         let shown = Format.number(abs(favor), decimals: 1, lang)
         let even = shown == Format.number(0, decimals: 1, lang)
         let window = r.windowDays ?? days
-        // Completed years, so the hero adds up with the age the person knows.
-        let years = Int(age.rounded(.down))
         let h = Healthspan.healthAge(a, age: Double(years))!
+        if years >= 1 { rings = Rings(age: years, body: h.value, low: h.low, high: h.high, lang) }
         let healthAge = Format.number(h.value, decimals: 1, lang)
         let lo = Format.number(h.low, decimals: 1, lang), hi = Format.number(h.high, decimals: 1, lang)
         let diff: String
@@ -171,10 +242,10 @@ public struct HealthspanPage: Sendable, Codable {
         } else {
             diff = tr ? "\(shown) yıl aleyhine" : "\(shown) years against you"
         }
-        sentence = tr ? "Son \(window) gün, sağlık yaşın yaklaşık \(healthAge) (aralık \(lo) – \(hi)); önerilere uyan birine göre \(diff)."
-                      : "Over the last \(window) days, your health age is about \(healthAge) (range \(lo) – \(hi)), \(diff) compared with someone meeting the guidelines."
+        sentence = tr ? "Son \(window) gün, \(Self.bodyAge)’in yaklaşık \(healthAge) (aralık \(lo) – \(hi)); önerilere uyan birine göre \(diff)."
+                      : "Over the last \(window) days, your \(Self.bodyAge) is about \(healthAge) (range \(lo) – \(hi)), \(diff) compared with someone meeting the guidelines."
         value = healthAge
-        label = tr ? "sağlık yaşı" : "health age"
+        label = Self.bodyAge
         range = tr ? "aralık \(lo) – \(hi)" : "range \(lo) – \(hi)"
         difference = tr ? "yaşın \(years) · \(diff)" : "age \(years) · \(diff)"
         ageNote = h.extrapolated ? (tr ? "40 yaşın altında bu tahmin daha belirsiz." : "Under 40, this estimate is less certain.") : nil

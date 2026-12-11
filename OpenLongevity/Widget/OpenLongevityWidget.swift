@@ -67,7 +67,7 @@ struct HealthspanWidget: Widget {
             HealthspanWidgetView(entry: entry)
         }
         .configurationDisplayName(tr ? "Uzun vade" : "Healthspan")
-        .description(tr ? "Sağlık yaşın ve aralığı." : "Your health age and its range.")
+        .description(tr ? "Body Age’in ve aralığı." : "Your Body Age and its range.")
         .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
@@ -408,7 +408,7 @@ struct HealthspanWidgetView: View {
             WidgetCaption(text: tr ? "Uzun vade" : "Healthspan", lang: lang)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 WidgetNumber(text: text?.value ?? "–", size: 38)
-                Text(text?.label ?? (tr ? "sağlık yaşı" : "health age"))
+                Text(text?.label ?? HealthspanPage.bodyAge)
                     .font(.system(size: 12, weight: .heavy)).foregroundStyle(Theme.label)
                     .lineLimit(2).minimumScaleFactor(0.8)
             }

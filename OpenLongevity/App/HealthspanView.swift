@@ -72,10 +72,15 @@ private struct Hero: View {
                     Text(range).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Theme.soft)
                 }
                 if let difference = page.difference {
-                    Text(difference).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.purpleText)
+                    Text(difference).font(.subheadline.weight(.semibold))
+                        .foregroundStyle(page.rings?.favorable == false ? Theme.attentionText : Theme.purpleText)
                 }
-                if let position = page.position {
-                    // The value and its range are written above; the strip only draws them.
+                if let rings = page.rings {
+                    // The value and its range are written above; the arcs only draw them.
+                    BodyAgeArcs(rings: rings).padding(.top, 2)
+                    BodyAgeLegend(rings: rings)
+                } else if let position = page.position {
+                    // A board saved before the arcs: the strip, until the next update.
                     AxisStrip(position: position).frame(height: 32).padding(.top, 8).accessibilityHidden(true)
                     HStack {
                         Text(page.axisFavor)
@@ -92,6 +97,11 @@ private struct Hero: View {
                 }
             } else {
                 Text(page.sentence).font(.body.weight(.semibold)).foregroundStyle(Theme.label)
+                if let rings = page.rings {
+                    // No number yet: the years alone, waiting for it.
+                    BodyAgeArcs(rings: rings).padding(.top, 2)
+                    BodyAgeLegend(rings: rings)
+                }
             }
             Text(page.status).font(.footnote).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
         }

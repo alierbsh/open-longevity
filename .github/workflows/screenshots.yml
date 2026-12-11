@@ -12,6 +12,9 @@ on:
       only:
         description: "Only these shots, as screen:scroll:language (e.g. healthspan:420:tr healthspan:420:en); empty for all"
         default: ""
+      film:
+        description: "With only: also film the last of those shots from its launch (true or false)"
+        default: "false"
 
 # The token can only read: nothing here writes to the repository. Actions are pinned to a commit.
 permissions:
@@ -46,6 +49,7 @@ jobs:
         working-directory: OpenLongevity
         env:
           ONLY: ${{ inputs.only }}
+          FILM: ${{ inputs.film }}
         run: |
           set -x
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -74,6 +78,18 @@ jobs:
               sleep 45
               xcrun simctl io "$UDID" screenshot "shots/$screen-$scroll-$lang.png"
             done
+            if [ "$FILM" = "true" ]; then
+              # From the launch on: the sample person being worked out, the page drawing in, then a while of it moving.
+              xcrun simctl terminate "$UDID" $ID || true
+              xcrun simctl io "$UDID" recordVideo --codec h264 --force "shots/$screen-$scroll-$lang.mp4" &
+              REC=$!
+              sleep 2
+              xcrun simctl launch "$UDID" $ID -OLScreen "$screen" -OLScroll "$scroll" -AppleLanguages "($lang)"
+              sleep 64
+              kill -INT $REC
+              for i in $(seq 1 20); do kill -0 $REC 2>/dev/null || break; sleep 1; done
+              kill -9 $REC 2>/dev/null || true
+            fi
             ls -la shots
             exit 0
           fi

@@ -34,7 +34,7 @@ Every reading is a word before it is a number. The words come from where tonight
 | **Load** | Heart-rate load from workouts and clear effort outside them, day by day and over 7 days | Your usual week (15th–85th percentile of the 8 before) |
 | **Daytime** | Heart rate while still, hour by hour | The usual value at that hour over your last 28 days |
 | **Night vitals** | Six overnight vitals | A flag when at least two leave their range in their bad direction (on screen only, never a notification) |
-| **Healthspan** | A health age from steps, activity, strength, sleep length and regularity, resting heart rate and VO₂ max, with its range and the changes worth the most years | Published dose–response curves and someone meeting the guidelines |
+| **Healthspan** | **Body Age**: your age moved by the years your habits are worth, from steps, activity, strength, sleep length and regularity, resting heart rate and VO₂ max, with its range and the changes worth the most years | Published dose–response curves and someone meeting the guidelines |
 | **Trends** | Each metric over 30 days to a year, what changed in the last four weeks, and what is seen together with your habits | Your own history; associations, never causes |
 
 ## Behind every card
@@ -63,7 +63,7 @@ Tap a card and it grows into its page. Every chart can be read by touch: hold it
 - **VoiceOver** says what every chart shows and reads it in a sentence; series charts play as **Audio Graphs**.
 - **Dynamic Type**: the text follows the phone's text size, and cards reflow at the accessibility sizes.
 - **Calm view** (Settings) keeps the words on Today and the numbers on the pages behind it.
-- **Reduce Motion** turns the opening animations off; the only haptic the app adds is the tick while reading a chart.
+- **Reduce Motion** turns the animations off; the only haptic the app adds is the tick while reading a chart.
 - **Turkish and English**, following the phone or the app's own language setting.
 
 ## Home Screen, Lock Screen and Apple Watch
