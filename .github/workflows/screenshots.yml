@@ -113,7 +113,7 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/$1-$2-en.png"
           done
           # Every widget, drawn by the app on one page several screens long.
-          for scroll in 0 780 1560 2340 3120 3500; do
+          for scroll in 0 790 1580 2370 3160; do
             xcrun simctl launch --terminate-running-process "$UDID" $ID -OLScreen widgets -OLScroll $scroll -AppleLanguages "(en)"
             sleep 45
             xcrun simctl io "$UDID" screenshot "shots/widgets-$scroll-en.png"

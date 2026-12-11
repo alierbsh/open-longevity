@@ -266,12 +266,11 @@ struct MeasureWidgetView: View {
         case .accessoryInline:
             Text("\(name): \(word)").privacySensitive()
         case .accessoryCircular:
-            Gauge(value: min(max(mark?.dot ?? 0.5, 0), 1)) {
-                Text(name)
-            } currentValueLabel: {
-                Text(short).font(.system(size: 11, weight: .bold))
+            ZStack {
+                AccessoryWidgetBackground()
+                RangeRing(from: mark?.from, to: mark?.to, dot: mark?.dot).padding(6)
+                Text(short).font(.system(size: 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 14)
             }
-            .gaugeStyle(.accessoryCircular)
             .privacySensitive()
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {

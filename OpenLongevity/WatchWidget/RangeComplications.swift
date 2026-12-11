@@ -127,12 +127,11 @@ struct MeasureComplicationView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .privacySensitive()
         default:
-            Gauge(value: min(max(mark?.dot ?? 0.5, 0), 1)) {
-                Text(name)
-            } currentValueLabel: {
-                Image(systemName: icon).font(.system(size: 13, weight: .bold)).widgetAccentable()
+            ZStack {
+                AccessoryWidgetBackground()
+                RangeRing(from: mark?.from, to: mark?.to, dot: mark?.dot).padding(4)
+                Image(systemName: icon).font(.system(size: 13, weight: .bold))
             }
-            .gaugeStyle(.accessoryCircular)
             .privacySensitive()
         }
     }

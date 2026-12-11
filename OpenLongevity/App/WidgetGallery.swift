@@ -18,15 +18,17 @@ struct WidgetGallery: View {
     static let rectangular = CGSize(width: 160, height: 72)
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Color.black.ignoresSafeArea()
-            if let glance = model.board?.glance {
-                let now = Date()
-                page(GlanceEntry(date: now, glance: glance), Self.steps(now: now, lang: model.lang))
-                    .offset(y: -(ScreenshotMode.scroll ?? 0))
+        // The page hangs from the top of the screen and runs off its bottom; `-OLScroll` lifts it.
+        Color.black.ignoresSafeArea()
+            .overlay(alignment: .top) {
+                if let glance = model.board?.glance {
+                    let now = Date()
+                    page(GlanceEntry(date: now, glance: glance), Self.steps(now: now, lang: model.lang))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .offset(y: -(ScreenshotMode.scroll ?? 0))
+                }
             }
-        }
-        .preferredColorScheme(.dark)
+            .preferredColorScheme(.dark)
     }
 
     func page(_ entry: GlanceEntry, _ steps: StepsEntry) -> some View {
@@ -56,7 +58,7 @@ struct WidgetGallery: View {
             title(tr ? "Kilit ekranı" : "Lock screen")
             lockScreen(entry, steps)
         }
-        .padding(.top, 8)
+        .padding(.top, 72)
         .frame(maxWidth: .infinity)
     }
 

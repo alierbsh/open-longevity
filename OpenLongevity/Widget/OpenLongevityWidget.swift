@@ -572,18 +572,21 @@ struct RingsGlance: View {
             }
             for year in stride(from: 1, to: min(rings.age, HealthspanPage.Rings.oldest), by: 1) {
                 let decade = year % 10 == 0
-                context.stroke(arc(outer * rings.radius(Double(year))), with: .color(Theme.soft.opacity(decade ? 0.5 : 0.17)),
-                               lineWidth: decade ? 1 : 0.75)
+                context.stroke(arc(outer * rings.radius(Double(year))), with: .color(Theme.soft.opacity(decade ? 0.62 : 0.26)),
+                               lineWidth: decade ? 1 : 0.8)
             }
-            context.stroke(arc(outer * rings.radius(Double(rings.age))), with: .color(Theme.label.opacity(0.9)),
-                           style: StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
             if let estimate = rings.body {
                 if let low = rings.low, let high = rings.high, high > low {
                     let inner = outer * rings.radius(low), far = outer * rings.radius(high)
-                    context.stroke(arc((inner + far) / 2), with: .color(Theme.usual.opacity(0.24)), lineWidth: max(far - inner, 2))
+                    context.stroke(arc((inner + far) / 2), with: .color(Theme.usual.opacity(0.26)), lineWidth: max(far - inner, 2))
                 }
-                context.stroke(arc(outer * rings.radius(estimate)), with: .color(Theme.usual), lineWidth: 2.2)
+                let at = outer * rings.radius(estimate)
+                context.stroke(arc(at), with: .color(Theme.usual.opacity(0.22)), lineWidth: 7)
+                context.stroke(arc(at), with: .color(Theme.usual), lineWidth: 2.2)
             }
+            // The age goes on last: beside a Body Age close to it, the dashes still show.
+            context.stroke(arc(outer * rings.radius(Double(rings.age))), with: .color(Theme.label),
+                           style: StrokeStyle(lineWidth: 1.3, dash: [3, 4]))
             // The ground the rings stand on.
             var ground = Path()
             ground.move(to: CGPoint(x: 0, y: h - 0.5))

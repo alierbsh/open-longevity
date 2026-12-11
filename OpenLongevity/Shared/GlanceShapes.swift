@@ -99,6 +99,43 @@ struct GaugeRing: View {
     }
 }
 
+/// A row's line bent round for the lock screen's circle and the watch face: open at the bottom, the usual range
+/// bright, the night as a dot. Shares along the line run from 0 to 1.
+struct RangeRing: View {
+    let from: Double?
+    let to: Double?
+    let dot: Double?
+
+    static func angle(_ share: Double) -> Double { -225 + min(max(share, 0), 1) * 270 }
+
+    func arc(_ a: Double, _ b: Double, in rect: CGRect) -> Path {
+        var p = Path()
+        p.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: min(rect.width, rect.height) / 2,
+                 startAngle: .degrees(Self.angle(a)), endAngle: .degrees(Self.angle(b)), clockwise: false)
+        return p
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let rect = CGRect(origin: .zero, size: geo.size)
+            let r = min(rect.width, rect.height) / 2
+            ZStack {
+                arc(0, 1, in: rect).stroke(Color.white.opacity(0.32), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                if let from, let to {
+                    arc(from, to, in: rect).stroke(Color.white.opacity(0.95), style: StrokeStyle(lineWidth: 5))
+                        .widgetAccentable()
+                }
+                if let dot {
+                    let a = Self.angle(dot) * .pi / 180
+                    Circle().fill(Color.white).overlay(Circle().stroke(Color.black.opacity(0.55), lineWidth: 1.5))
+                        .frame(width: 9, height: 9)
+                        .position(x: rect.midX + r * cos(a), y: rect.midY + r * sin(a))
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Rows against their own range
 
 /// A row's mark: a dot inside the usual range, a triangle pointing up over it, down under it.
