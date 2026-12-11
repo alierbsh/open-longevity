@@ -177,11 +177,19 @@ struct HorizonGlance: View {
         Canvas { context, size in
             let n = trail.count, w = Double(size.width), h = Double(size.height)
             let centre = h * 0.5, half = h * 0.17
-            let band = CGRect(x: 0, y: centre - half, width: w, height: half * 2)
-            context.fill(Path(CGRect(x: 0, y: centre - half * 2.4, width: w, height: half * 4.8)),
-                         with: .linearGradient(Gradient(colors: [tint.opacity(0), tint.opacity(0.16), tint.opacity(0)]),
-                                               startPoint: CGPoint(x: 0, y: centre - half * 2.4), endPoint: CGPoint(x: 0, y: centre + half * 2.4)))
-            context.fill(Path(band), with: .color(tint.opacity(0.26)))
+            // The band: brightest along its middle, its two edges clear, a little of its light spilling past them.
+            let reach = half * 2.4, edge = (reach - half) / (reach * 2)
+            let light = Gradient(stops: [
+                .init(color: tint.opacity(0), location: 0),
+                .init(color: tint.opacity(0.10), location: edge - 0.005),
+                .init(color: tint.opacity(0.30), location: edge),
+                .init(color: tint.opacity(0.42), location: 0.5),
+                .init(color: tint.opacity(0.30), location: 1 - edge),
+                .init(color: tint.opacity(0.10), location: 1 - edge + 0.005),
+                .init(color: tint.opacity(0), location: 1),
+            ])
+            context.fill(Path(CGRect(x: 0, y: centre - reach, width: w, height: reach * 2)),
+                         with: .linearGradient(light, startPoint: CGPoint(x: 0, y: centre - reach), endPoint: CGPoint(x: 0, y: centre + reach)))
             guard n > 0 else { return }
             func x(_ i: Int) -> Double { n > 1 ? 6 + (w - 18) * Double(i) / Double(n - 1) : w - 12 }
             func y(_ p: Double) -> Double { centre - min(max(p, -2.6), 2.6) * half }

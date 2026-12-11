@@ -5,23 +5,12 @@ import Sync
 import WidgetKit
 
 /// These widgets show the glance the app wrote after its last update (Health cannot be read while the phone is
-/// locked); only Steps reads Health itself, to stay current. Layout follows the design's widget page (B_Widgets).
+/// locked); only Steps reads Health itself, to stay current. They look like the app: the night, a small line saying
+/// what the widget is about, a serif sentence, light numerals, and colour only for a value against its own range.
 
 // MARK: - Widgets
 
-@main
-struct OpenLongevityWidgets: WidgetBundle {
-    var body: some Widget {
-        TodayWidget()
-        StepsWidget()
-        SleepWidget()
-        LoadWidget()
-        HealthspanWidget()
-        RangeWidgets().body
-    }
-}
-
-/// Recovery on its own, the day at a glance, and the lock screen. The kind keeps the first widget's name.
+/// The day in short, and the lock screen. The kind keeps the first widget's name.
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         let tr = widgetLanguage(nil) == .tr
@@ -29,7 +18,7 @@ struct TodayWidget: Widget {
             TodayWidgetView(entry: entry)
         }
         .configurationDisplayName(tr ? "Bugün" : "Today")
-        .description(tr ? "Toparlanma; orta boyda uyku ve yük de var." : "Recovery; the medium size adds sleep and load.")
+        .description(tr ? "Günün özeti: toparlanma, uyku ve yük." : "The day in short: recovery, sleep and load.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
@@ -56,7 +45,7 @@ struct LoadWidget: Widget {
         }
         .configurationDisplayName(tr ? "Yük" : "Load")
         .description(tr ? "Son 7 günün yükü, gün gün." : "The last 7 days' load, day by day.")
-        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
 }
@@ -67,77 +56,92 @@ struct HealthspanWidget: Widget {
         return StaticConfiguration(kind: "OpenLongevity.healthspan", provider: GlanceProvider()) { entry in
             HealthspanWidgetView(entry: entry)
         }
-        .configurationDisplayName(tr ? "Uzun vade" : "Healthspan")
-        .description(tr ? "Body Age’in ve aralığı." : "Your Body Age and its range.")
-        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .configurationDisplayName(HealthspanPage.bodyAge)
+        .description(tr ? "Body Age’in ve aralığı; orta boyda yılların halka halka." : "Your Body Age and its range; the medium size draws your years as rings.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }
 }
 
 // MARK: - Pieces
 
-/// A widget's background: the card color with one soft glow.
-struct WidgetGlow: View {
-    let color: Color
-    let center: UnitPoint
-    let opacity: Double
+/// The night behind every widget, a little lighter towards the top in the colour of the state.
+struct NightBackground: View {
+    var tint: Color = Theme.usual
 
     var body: some View {
         ZStack {
-            Theme.card
-            RadialGradient(colors: [color.opacity(opacity), color.opacity(0)], center: center, startRadius: 0, endRadius: 120)
+            Theme.night
+            LinearGradient(colors: [tint.opacity(0.12), tint.opacity(0)], startPoint: .top, endPoint: .bottom)
         }
     }
 }
 
+/// The small line over a widget's content: what it is about.
 struct WidgetCaption: View {
     let text: String
-    let lang: Language
 
     var body: some View {
-        Text(text.uppercased(with: Locale(identifier: lang.rawValue)))
-            .font(.system(size: 10, weight: .bold))
-            .tracking(0.5)
-            .foregroundStyle(Theme.secondary)
+        Text(text).font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(1)
     }
 }
 
+/// A widget's number: large and light, like the app's.
 struct WidgetNumber: View {
     let text: String
     let size: CGFloat
 
     var body: some View {
         Text(text)
-            .font(.system(size: size, weight: .heavy))
+            .font(.system(size: size, weight: .light))
             .monospacedDigit()
-            .tracking(-1)
+            .tracking(-0.5)
             .foregroundStyle(Theme.label)
             .minimumScaleFactor(0.6)
             .lineLimit(1)
     }
 }
 
-// MARK: - Today (recovery)
+/// Seven days as bars on one scale from zero; today, still going, is the bright one.
+struct DayBars: View {
+    let days: [Double?]
+
+    var body: some View {
+        GeometryReader { g in
+            let top = max(days.compactMap { $0 }.max() ?? 1, 1)
+            HStack(alignment: .bottom, spacing: 4) {
+                ForEach(days.indices, id: \.self) { i in
+                    UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 1.5, bottomTrailingRadius: 1.5, topTrailingRadius: 3)
+                        .fill(i == days.count - 1 ? Theme.label : Theme.soft.opacity(0.34))
+                        .frame(height: max(g.size.height * (days[i] ?? 0) / top, days[i] == nil ? 0 : 2))
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+    }
+}
+
+// MARK: - Today
 
 struct TodayWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.shownFamily) private var shownFamily
     let entry: GlanceEntry
 
+    var family: WidgetFamily { shownFamily ?? widgetFamily }
     var g: Glance? { entry.glance }
     var lang: Language { widgetLanguage(g) }
     var tr: Bool { lang == .tr }
     var now: Int { LocalTime.seconds(entry.date) }
     var word: String { g?.word(lang) ?? (tr ? "Uygulamayı aç" : "Open the app") }
+    var headline: String { g?.headline(lang) ?? (tr ? "Uygulamayı aç" : "Open the app") }
 
     var body: some View {
-        content.containerBackground(for: .widget) { background }
-    }
-
-    @ViewBuilder var background: some View {
-        switch family {
-        case .systemSmall: WidgetGlow(color: Theme.accent, center: UnitPoint(x: 0.5, y: 0.75), opacity: 0.30)
-        case .systemMedium: WidgetGlow(color: Theme.accent, center: UnitPoint(x: 0.15, y: 0.7), opacity: 0.22)
-        default: Color.clear
+        content.faceBackground {
+            switch family {
+            case .systemSmall, .systemMedium: NightBackground(tint: Theme.state(g?.side ?? 0))
+            default: Color.clear
+            }
         }
     }
 
@@ -168,91 +172,91 @@ struct TodayWidgetView: View {
         }
     }
 
+    /// The sentence, then last night's sleep and the week's load as two plain lines.
     var small: some View {
-        ZStack(alignment: .topLeading) {
-            WidgetCaption(text: tr ? "Toparlanma" : "Recovery", lang: lang).padding([.leading, .top], 14)
-            VStack(spacing: 0) {
-                Spacer(minLength: 30)
-                WidgetArc(position: g?.recoveryPosition, width: 10, dot: 7)
-                    .frame(width: 112, height: 58)
-                    .overlay(alignment: .bottom) {
-                        Text(word)
-                            .font(.system(size: 15, weight: .heavy))
-                            .foregroundStyle(Theme.label)
-                            .lineLimit(1).minimumScaleFactor(0.6)
-                            .frame(width: 84)
-                            .privacySensitive()
-                    }
-                Spacer(minLength: 6)
-                Text(g?.updatedText(now: now, lang) ?? " ")
-                    .font(.system(size: 11)).monospacedDigit()
-                    .foregroundStyle(Theme.secondary)
-                    .padding(.bottom, 14)
-            }
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    var medium: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                WidgetCaption(text: tr ? "Bugün" : "Today", lang: lang)
-                Spacer()
+            HStack(alignment: .firstTextBaseline) {
+                WidgetCaption(text: tr ? "Bugün" : "Today")
+                Spacer(minLength: 4)
                 if let u = g?.updated {
                     Text(Format.clock(u)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
                 }
             }
-            .padding(.bottom, 10)
-            HStack(alignment: .top, spacing: 0) {
-                VStack(spacing: 4) {
-                    WidgetArc(position: g?.recoveryPosition, width: 8, dot: 5.5)
-                        .frame(width: 76, height: 40)
-                    Text(word).font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.label)
-                        .lineLimit(1).minimumScaleFactor(0.6).privacySensitive()
-                    Spacer(minLength: 0)
-                    WidgetCaption(text: tr ? "Toparlanma" : "Recovery", lang: lang)
-                }
-                .frame(maxWidth: .infinity)
-                divider
-                column(value: g?.sleepText, detail: g?.typicalMinutes.map { (tr ? "tipik " : "typical ") + Format.hoursMinutes($0) },
-                       caption: tr ? "Uyku" : "Sleep") {
-                    SleepSpan(onset: g?.sleepOnset, wake: g?.sleepWake)
-                }
-                divider
-                column(value: g?.loadText(lang), detail: g?.loadDetail(lang), caption: tr ? "Yük · 7 gün" : "Load · 7 days") {
-                    LoadBars(days: g?.loadDays ?? [])
-                }
+            Spacer(minLength: 4)
+            Text(headline)
+                .font(.system(size: 19, design: .serif))
+                .foregroundStyle(Theme.label)
+                .lineLimit(2).minimumScaleFactor(0.7)
+                .privacySensitive()
+            Spacer(minLength: 6)
+            VStack(spacing: 5) {
+                score(tr ? "Uyku" : "Sleep", g?.sleepText)
+                score(tr ? "Yük" : "Load", g?.loadText(lang))
             }
         }
         .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    var divider: some View {
-        Rectangle().fill(Color.white.opacity(0.07)).frame(width: 1).padding(.horizontal, 8)
-    }
-
-    func column<Graph: View>(value: String?, detail: String?, caption: String, @ViewBuilder graph: () -> Graph) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            WidgetNumber(text: value ?? "–", size: 26).privacySensitive()
-            Text(detail ?? " ").font(.system(size: 10)).foregroundStyle(Theme.secondary).lineLimit(1).minimumScaleFactor(0.8)
-            graph().frame(height: 22).padding(.top, 4).privacySensitive()
-            Spacer(minLength: 0)
-            WidgetCaption(text: caption, lang: lang)
+    func score(_ name: String, _ value: String?) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(name).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+            Spacer(minLength: 4)
+            Text(value ?? "–").font(.system(size: 15)).monospacedDigit().foregroundStyle(Theme.label).privacySensitive()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The sentence on the left; sleep and load on the right, each with its place against its own range.
+    var medium: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
+                WidgetCaption(text: tr ? "Bugün" : "Today")
+                Spacer(minLength: 4)
+                Text(headline)
+                    .font(.system(size: 22, design: .serif))
+                    .foregroundStyle(Theme.label)
+                    .lineLimit(3).minimumScaleFactor(0.7)
+                    .privacySensitive()
+                Spacer(minLength: 4)
+                Text(g?.updatedText(now: now, lang) ?? " ")
+                    .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            Rectangle().fill(Theme.hair).frame(width: 1)
+            VStack(spacing: 12) {
+                line(tr ? "Uyku" : "Sleep", g?.sleepText, g?.mark(.sleep))
+                line(tr ? "Yük" : "Load", g?.loadText(lang), g?.mark(.load))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(16)
+    }
+
+    func line(_ name: String, _ value: String?, _ mark: Glance.Mark?) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(name).font(.system(size: 12)).foregroundStyle(Theme.secondary)
+                Spacer(minLength: 4)
+                WidgetNumber(text: value ?? "–", size: 24).privacySensitive()
+            }
+            MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, color: Theme.state(mark?.side), weight: 4)
+                .frame(height: 10)
+                .privacySensitive()
+        }
     }
 }
 
-/// Last night from onset to wake: a line between the two times.
+/// Last night from onset to wake: a line between the two times, in the colour of the night against the typical one.
 struct SleepSpan: View {
     let onset: Int?
     let wake: Int?
+    var color: Color = Theme.usual
 
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 4) {
             Capsule()
-                .fill(LinearGradient(colors: [Theme.sleep.opacity(0.5), Theme.sleep], startPoint: .leading, endPoint: .trailing))
-                .frame(height: 6)
+                .fill(LinearGradient(colors: [color.opacity(0.35), color], startPoint: .leading, endPoint: .trailing))
+                .frame(height: 5)
             HStack {
                 Text(onset.map { Format.clock($0) } ?? "")
                 Spacer()
@@ -267,16 +271,19 @@ struct SleepSpan: View {
 // MARK: - Sleep
 
 struct SleepWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.shownFamily) private var shownFamily
     let entry: GlanceEntry
 
+    var family: WidgetFamily { shownFamily ?? widgetFamily }
     var g: Glance? { entry.glance }
     var lang: Language { widgetLanguage(g) }
+    var mark: Glance.Mark? { g?.mark(.sleep) }
 
     var body: some View {
-        content.containerBackground(for: .widget) {
+        content.faceBackground {
             if family == .systemSmall {
-                WidgetGlow(color: Theme.sleep, center: UnitPoint(x: 0.15, y: 0.15), opacity: 0.24)
+                NightBackground(tint: Theme.state(mark?.side ?? 0))
             } else {
                 Color.clear
             }
@@ -300,12 +307,12 @@ struct SleepWidgetView: View {
                 .privacySensitive()
         default:
             VStack(alignment: .leading, spacing: 0) {
-                WidgetCaption(text: lang == .tr ? "Uyku" : "Sleep", lang: lang)
-                WidgetNumber(text: g?.sleepText ?? "–", size: 38).padding(.top, 6).privacySensitive()
+                WidgetCaption(text: lang == .tr ? "Uyku" : "Sleep")
+                WidgetNumber(text: g?.sleepText ?? "–", size: 40).padding(.top, 4).privacySensitive()
                 Text(g?.sleepDetail(lang) ?? " ").font(.system(size: 11)).foregroundStyle(Theme.secondary)
                     .lineLimit(1).minimumScaleFactor(0.8).privacySensitive()
                 Spacer(minLength: 0)
-                SleepSpan(onset: g?.sleepOnset, wake: g?.sleepWake).privacySensitive()
+                SleepSpan(onset: g?.sleepOnset, wake: g?.sleepWake, color: Theme.state(mark?.side ?? 0)).privacySensitive()
             }
             .padding(14)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -316,13 +323,26 @@ struct SleepWidgetView: View {
 // MARK: - Load
 
 struct LoadWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.shownFamily) private var shownFamily
     let entry: GlanceEntry
 
+    var family: WidgetFamily { shownFamily ?? widgetFamily }
     var g: Glance? { entry.glance }
     var lang: Language { widgetLanguage(g) }
+    var mark: Glance.Mark? { g?.mark(.load) }
+    var caption: String { lang == .tr ? "7 günlük yük" : "7-day load" }
 
     var body: some View {
+        content.faceBackground {
+            switch family {
+            case .systemSmall, .systemMedium: NightBackground(tint: Theme.state(mark?.side ?? 0))
+            default: Color.clear
+            }
+        }
+    }
+
+    @ViewBuilder var content: some View {
         switch family {
         case .accessoryCircular:
             ZStack {
@@ -333,54 +353,92 @@ struct LoadWidgetView: View {
                         .minimumScaleFactor(0.6).privacySensitive()
                 }
             }
-            .containerBackground(for: .widget) { Color.clear }
         case .accessoryRectangular:
-            AccessoryLines(caption: lang == .tr ? "Yük · 7 gün" : "Load · 7 days", value: g?.loadText(lang), detail: g?.loadDetail(lang))
-                .containerBackground(for: .widget) { Color.clear }
+            AccessoryLines(caption: caption, value: g?.loadText(lang), detail: g?.loadDetail(lang))
         case .accessoryInline:
             Text("\(Image(systemName: "flame.fill")) \(lang == .tr ? "Yük" : "Load") \(g?.loadText(lang) ?? "–")\(g?.loadDetail(lang).map { " · " + $0 } ?? "")")
                 .privacySensitive()
-                .containerBackground(for: .widget) { Color.clear }
+        case .systemMedium:
+            medium
         default:
             small
         }
     }
 
+    var summary: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            WidgetCaption(text: caption)
+            WidgetNumber(text: g?.loadText(lang) ?? "–", size: 40).padding(.top, 4).privacySensitive()
+            Text(g?.loadDetail(lang) ?? " ").font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
+        }
+    }
+
+    @ViewBuilder var dayLabels: some View {
+        if let labels = g?.loadDayLabels(lang) {
+            HStack {
+                Text(labels.first)
+                Spacer()
+                Text(labels.last)
+            }
+            .font(.system(size: 10)).foregroundStyle(Theme.secondary)
+        }
+    }
+
     var small: some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetCaption(text: lang == .tr ? "Yük · 7 gün" : "Load · 7 days", lang: lang)
-            WidgetNumber(text: g?.loadText(lang) ?? "–", size: 38).padding(.top, 6).privacySensitive()
-            Text(g?.loadDetail(lang) ?? " ").font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
+            summary
             Spacer(minLength: 6)
-            LoadBars(days: g?.loadDays ?? []).frame(height: 30).privacySensitive()
-            if let labels = g?.loadDayLabels(lang) {
-                HStack {
-                    Text(labels.first)
-                    Spacer()
-                    Text(labels.last)
-                }
-                .font(.system(size: 10)).foregroundStyle(Theme.secondary)
-                .padding(.top, 4)
-            }
+            DayBars(days: g?.loadDays ?? []).frame(height: 30).privacySensitive()
+            dayLabels.padding(.top, 4)
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .containerBackground(for: .widget) { WidgetGlow(color: Theme.load, center: UnitPoint(x: 0.15, y: 0.15), opacity: 0.26) }
+    }
+
+    /// The number and where the week sits against the usual one; the seven days beside it.
+    var medium: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
+                summary
+                Spacer(minLength: 6)
+                MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, color: Theme.state(mark?.side), weight: 5)
+                    .frame(height: 12)
+                    .privacySensitive()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            VStack(spacing: 0) {
+                DayBars(days: g?.loadDays ?? []).privacySensitive()
+                dayLabels.padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(16)
     }
 }
 
-// MARK: - Healthspan
+// MARK: - Body Age
 
 struct HealthspanWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.shownFamily) private var shownFamily
     let entry: GlanceEntry
 
+    var family: WidgetFamily { shownFamily ?? widgetFamily }
     var g: Glance? { entry.glance }
     var lang: Language { widgetLanguage(g) }
     var tr: Bool { lang == .tr }
+    var text: (value: String, label: String, range: String?)? { g?.healthAgeText(lang) }
 
     var body: some View {
-        let text = g?.healthAgeText(lang)
+        content.faceBackground {
+            switch family {
+            case .systemSmall, .systemMedium: NightBackground()
+            default: Color.clear
+            }
+        }
+    }
+
+    @ViewBuilder var content: some View {
         switch family {
         case .accessoryCircular:
             ZStack {
@@ -391,33 +449,31 @@ struct HealthspanWidgetView: View {
                         .minimumScaleFactor(0.6).privacySensitive()
                 }
             }
-            .containerBackground(for: .widget) { Color.clear }
         case .accessoryRectangular:
-            AccessoryLines(caption: tr ? "Uzun vade" : "Healthspan", value: text.map { $0.value + " " + $0.label }, detail: text?.range)
-                .containerBackground(for: .widget) { Color.clear }
+            AccessoryLines(caption: HealthspanPage.bodyAge, value: text?.value, detail: text?.range)
         case .accessoryInline:
-            Text("\(Image(systemName: "hourglass")) \(text.map { $0.label + " " + $0.value } ?? (tr ? "Uzun vade" : "Healthspan"))")
-                .privacySensitive()
-                .containerBackground(for: .widget) { Color.clear }
+            Text("\(Image(systemName: "hourglass")) \(HealthspanPage.bodyAge) \(text?.value ?? "–")").privacySensitive()
+        case .systemMedium:
+            medium
         default:
-            small(text)
+            small
         }
     }
 
-    func small(_ text: (value: String, label: String, range: String?)?) -> some View {
+    var summary: some View {
         VStack(alignment: .leading, spacing: 0) {
-            WidgetCaption(text: tr ? "Uzun vade" : "Healthspan", lang: lang)
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                WidgetNumber(text: text?.value ?? "–", size: 38)
-                Text(text?.label ?? HealthspanPage.bodyAge)
-                    .font(.system(size: 12, weight: .heavy)).foregroundStyle(Theme.label)
-                    .lineLimit(2).minimumScaleFactor(0.8)
-            }
-            .padding(.top, 6)
-            .privacySensitive()
-            Text(text?.range ?? " ").font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary).privacySensitive()
+            WidgetCaption(text: HealthspanPage.bodyAge)
+            WidgetNumber(text: text?.value ?? "–", size: 40).padding(.top, 4).privacySensitive()
+            Text(text?.range ?? " ").font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8).privacySensitive()
+        }
+    }
+
+    var small: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            summary
             Spacer(minLength: 6)
-            HealthAxis(axis: g?.healthAxis).frame(height: 20).privacySensitive()
+            HealthAxis(axis: g?.healthAxis).frame(height: 14).privacySensitive()
             HStack {
                 Text(tr ? "lehine" : "in favor")
                 Spacer()
@@ -428,7 +484,27 @@ struct HealthspanWidgetView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .containerBackground(for: .widget) { WidgetGlow(color: Theme.accent, center: UnitPoint(x: 0.15, y: 0.15), opacity: 0.22) }
+    }
+
+    /// The number and how it stands against the person's age; their years as rings beside it.
+    var medium: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                summary
+                Spacer(minLength: 4)
+                Text(g?.healthAgeStand(lang) ?? (g == nil ? (tr ? "Uygulamayı aç" : "Open the app") : (tr ? "Henüz bir tahmin yok" : "No estimate yet")))
+                    .font(.system(size: 15, design: .serif))
+                    .foregroundStyle(Theme.label)
+                    .lineLimit(2).minimumScaleFactor(0.7)
+                    .privacySensitive()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            RingsGlance(rings: g?.rings(lang))
+                .frame(width: 148)
+                .frame(maxHeight: .infinity)
+                .privacySensitive()
+        }
+        .padding(16)
     }
 }
 
@@ -451,32 +527,68 @@ struct AccessoryLines: View {
     }
 }
 
-/// The ±4-year axis: in favor to the left; the range as a band, the estimate as a dot.
+/// The ±4-year axis: in favor to the left, the person's own age the tick in the middle; the range as a band, the
+/// estimate as a dot.
 struct HealthAxis: View {
     let axis: (estimate: Double, low: Double, high: Double)?
 
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, mid = geo.size.height / 2
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(LinearGradient(colors: [Theme.accent.opacity(0.35), Color(hex: 0x252936), Theme.attention.opacity(0.3)],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(height: 6)
-                    .position(x: w / 2, y: mid)
-                Rectangle().fill(Color.white.opacity(0.5)).frame(width: 2, height: 18).position(x: w / 2, y: mid)
+            ZStack {
+                Capsule().fill(Theme.track).frame(width: w, height: 2).position(x: w / 2, y: mid)
+                Rectangle().fill(Theme.soft.opacity(0.7)).frame(width: 1.5, height: geo.size.height).position(x: w / 2, y: mid)
                 if let a = axis {
                     let lo = min(a.low, a.high), hi = max(a.low, a.high)
-                    Capsule().fill(Theme.accentLight.opacity(0.7))
-                        .frame(width: max((hi - lo) * w, 12), height: 12)
+                    Capsule().fill(Theme.usual.opacity(0.6))
+                        .frame(width: max((hi - lo) * w, 8), height: 6)
                         .position(x: (lo + hi) / 2 * w, y: mid)
-                    Circle().fill(Color.white)
-                        .overlay(Circle().stroke(Theme.card, lineWidth: 2))
-                        .frame(width: 14, height: 14)
-                        .shadow(color: .white.opacity(0.8), radius: 5)
-                        .position(x: a.estimate * w, y: mid)
+                    Circle().fill(.white)
+                        .frame(width: 9, height: 9)
+                        .position(x: min(max(a.estimate * w, 5), w - 5), y: mid)
                 }
             }
+        }
+    }
+}
+
+/// The person's years as arcs around one centre, like the app's Healthspan picture: one arc a year, the decades
+/// brighter, the dashed arc their age, the bright one Body Age with its range as a haze. Drawn flat: a widget is a
+/// still picture.
+struct RingsGlance: View {
+    let rings: HealthspanPage.Rings?
+
+    var body: some View {
+        Canvas { context, size in
+            guard let rings else { return }
+            let w = Double(size.width), h = Double(size.height)
+            // A half disc standing on the bottom edge.
+            let outer = min(w / 2, h - 2) - 1
+            let centre = CGPoint(x: w / 2, y: h - 1)
+            func arc(_ radius: Double) -> Path {
+                var p = Path()
+                p.addArc(center: centre, radius: radius, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+                return p
+            }
+            for year in stride(from: 1, to: min(rings.age, HealthspanPage.Rings.oldest), by: 1) {
+                let decade = year % 10 == 0
+                context.stroke(arc(outer * rings.radius(Double(year))), with: .color(Theme.soft.opacity(decade ? 0.5 : 0.17)),
+                               lineWidth: decade ? 1 : 0.75)
+            }
+            context.stroke(arc(outer * rings.radius(Double(rings.age))), with: .color(Theme.label.opacity(0.9)),
+                           style: StrokeStyle(lineWidth: 1.2, dash: [4, 4]))
+            if let estimate = rings.body {
+                if let low = rings.low, let high = rings.high, high > low {
+                    let inner = outer * rings.radius(low), far = outer * rings.radius(high)
+                    context.stroke(arc((inner + far) / 2), with: .color(Theme.usual.opacity(0.24)), lineWidth: max(far - inner, 2))
+                }
+                context.stroke(arc(outer * rings.radius(estimate)), with: .color(Theme.usual), lineWidth: 2.2)
+            }
+            // The ground the rings stand on.
+            var ground = Path()
+            ground.move(to: CGPoint(x: 0, y: h - 0.5))
+            ground.addLine(to: CGPoint(x: w, y: h - 0.5))
+            context.stroke(ground, with: .color(Theme.soft.opacity(0.3)), lineWidth: 1)
         }
     }
 }

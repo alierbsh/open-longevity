@@ -2,8 +2,9 @@ import Foundation
 
 /// The README's pictures, taken on a simulator (the Screenshots workflow): `-OLScreen today` opens the app on sample
 /// data, without the first-run pages, on that screen: today, recovery, sleep, load, daytime, vitals, trends,
-/// healthspan, or calm (Today in the calm view). Only the launch argument turns it on; nothing is saved. Debug builds
-/// only: the workflow builds one, and a release build (the phone's, the App Store's) has no way into it.
+/// healthspan, calm (Today in the calm view), or widgets (every widget drawn on one page). Only the launch argument
+/// turns it on; nothing is saved. Debug builds only: the workflow builds one, and a release build (the phone's, the
+/// App Store's) has no way into it.
 enum ScreenshotMode {
     #if DEBUG
     static let screen: String? = UserDefaults.standard.string(forKey: "OLScreen")

@@ -327,6 +327,26 @@ final class TrailTests: XCTestCase {
         let json = String(decoding: try JSONEncoder().encode(marks), as: UTF8.self)
         XCTAssertFalse(json.contains("value"))
         XCTAssertEqual(g.mark(.hrv), marks.first)
+        // The widgets' tint and Body Age words come from the same glance.
+        XCTAssertEqual(g.side, g.recoveryLevel.map { $0.signum() })
+        if let body = g.healthAge, let age = g.age {
+            XCTAssertEqual(g.healthAgeStand(.tr), HealthspanPage.stand(body, age: age, .tr))
+            let rings = try XCTUnwrap(g.rings(.tr))
+            XCTAssertEqual(rings.age, age)
+            XCTAssertEqual(rings.body, body)
+        } else {
+            XCTAssertNil(g.healthAgeStand(.tr))
+        }
+    }
+
+    func testHowBodyAgeStands() {
+        XCTAssertEqual(HealthspanPage.stand(27.4, age: 30, .tr), "Yaşından genç duruyorsun")
+        XCTAssertEqual(HealthspanPage.stand(29.4, age: 30, .tr), "Yaşından biraz genç duruyorsun")
+        XCTAssertEqual(HealthspanPage.stand(30.02, age: 30, .tr), "Yaşınla aynı duruyorsun")
+        XCTAssertEqual(HealthspanPage.stand(30.6, age: 30, .tr), "Yaşından biraz büyük duruyorsun")
+        XCTAssertEqual(HealthspanPage.stand(33, age: 30, .en), "You look older than your age")
+        XCTAssertEqual(HealthspanPage.stand(29.4, age: 30, .en), "You look a little younger than your age")
+        XCTAssertEqual(HealthspanPage.stand(30, age: 30, .en), "You look your age")
     }
 
     func testTrendHeadline() {

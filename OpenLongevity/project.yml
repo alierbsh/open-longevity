@@ -22,7 +22,13 @@ targets:
   OpenLongevity:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    # The widgets' views too: a debug build draws them on one page for the pictures of them (-OLScreen widgets).
+    sources:
+      - App
+      - Shared
+      - GlanceWidget
+      - path: Widget
+        excludes: [WidgetBundle.swift, Info.plist, "*.entitlements"]
     dependencies:
       - target: OpenLongevityWidget
       - package: Engine

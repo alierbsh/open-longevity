@@ -105,11 +105,7 @@ struct RingsHero: View {
 
     /// Where Body Age stands beside the person's age, in a few words.
     static func stand(_ body: Double, age: Int, tr: Bool) -> String {
-        let d = body - Double(age)
-        if abs(d) < 0.05 { return tr ? "Yaşınla aynı duruyorsun" : "You look your age" }
-        let little = abs(d) < 1
-        if tr { return "Yaşından " + (little ? "biraz " : "") + (d < 0 ? "genç" : "büyük") + " duruyorsun" }
-        return "You look " + (little ? "a little " : "") + (d < 0 ? "younger" : "older") + " than your age"
+        HealthspanPage.stand(body, age: age, tr ? .tr : .en)
     }
 }
 

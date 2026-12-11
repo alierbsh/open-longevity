@@ -95,9 +95,11 @@ enum StepsReader {
 }
 
 struct StepsWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.shownFamily) private var shownFamily
     let entry: StepsEntry
 
+    var family: WidgetFamily { shownFamily ?? widgetFamily }
     var lang: Language { entry.lang }
     var tr: Bool { lang == .tr }
     var now: Int { LocalTime.seconds(entry.date) }
@@ -107,9 +109,9 @@ struct StepsWidgetView: View {
     var waiting: String { tr ? "kilit açılınca güncellenir" : "updates when unlocked" }
 
     var body: some View {
-        content.containerBackground(for: .widget) {
+        content.faceBackground {
             switch family {
-            case .systemSmall, .systemMedium: WidgetGlow(color: Theme.healthspan, center: UnitPoint(x: 0.15, y: 0.15), opacity: 0.20)
+            case .systemSmall, .systemMedium: NightBackground()
             default: Color.clear
             }
         }
@@ -138,21 +140,20 @@ struct StepsWidgetView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .systemMedium:
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: 16) {
                 summary
                 VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    StepBars(week: steps?.week ?? []).frame(height: 70).privacySensitive()
+                    DayBars(days: steps?.week ?? []).privacySensitive()
                     dayLabels.padding(.top, 4)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(14)
+            .padding(16)
         default:
             VStack(alignment: .leading, spacing: 0) {
                 summary
                 Spacer(minLength: 6)
-                StepBars(week: steps?.week ?? []).frame(height: 28).privacySensitive()
+                DayBars(days: steps?.week ?? []).frame(height: 28).privacySensitive()
                 dayLabels.padding(.top, 4)
             }
             .padding(14)
@@ -162,14 +163,14 @@ struct StepsWidgetView: View {
 
     var summary: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                WidgetCaption(text: tr ? "Adım" : "Steps", lang: lang)
-                Spacer()
+            HStack(alignment: .firstTextBaseline) {
+                WidgetCaption(text: tr ? "Adım" : "Steps")
+                Spacer(minLength: 4)
                 if let s = steps {
-                    Text(s.readText(now: now, lang)).font(.system(size: 10)).monospacedDigit().foregroundStyle(Theme.secondary)
+                    Text(s.readText(now: now, lang)).font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
                 }
             }
-            WidgetNumber(text: count, size: 38).padding(.top, 6).privacySensitive()
+            WidgetNumber(text: count, size: 40).padding(.top, 4).privacySensitive()
             Text(steps.map { $0.detail(lang) } ?? waiting)
                 .font(.system(size: 11)).monospacedDigit().foregroundStyle(Theme.secondary)
                 .lineLimit(2).minimumScaleFactor(0.8)
@@ -187,25 +188,6 @@ struct StepsWidgetView: View {
                 Text(labels.last)
             }
             .font(.system(size: 10)).foregroundStyle(Theme.secondary)
-        }
-    }
-}
-
-/// The last seven days' steps as bars, today (still going) brighter; on one scale from zero.
-struct StepBars: View {
-    let week: [Double?]
-
-    var body: some View {
-        GeometryReader { g in
-            let top = max(week.compactMap { $0 }.max() ?? 1, 1)
-            HStack(alignment: .bottom, spacing: 4) {
-                ForEach(week.indices, id: \.self) { i in
-                    UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 1.5, bottomTrailingRadius: 1.5, topTrailingRadius: 3)
-                        .fill(i == week.count - 1 ? Theme.healthspan : Theme.healthspan.opacity(0.45))
-                        .frame(height: max(g.size.height * (week[i] ?? 0) / top, week[i] == nil ? 0 : 2))
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
         }
     }
 }

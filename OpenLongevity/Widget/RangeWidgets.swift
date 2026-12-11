@@ -91,16 +91,6 @@ struct WristTempWidget: Widget {
 
 // MARK: - Pieces
 
-/// The night behind these widgets, a little lighter where the band would be.
-struct NightBackground: View {
-    var body: some View {
-        ZStack {
-            Theme.night
-            LinearGradient(colors: [Theme.usual.opacity(0.10), Theme.usual.opacity(0)], startPoint: .top, endPoint: .bottom)
-        }
-    }
-}
-
 /// A measure as a row: its name, its word beside its mark, its line. Compact: all on one line.
 struct MarkRow: View {
     let mark: Glance.Mark
@@ -135,24 +125,26 @@ struct MarkRow: View {
 // MARK: - Horizon
 
 struct HorizonWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.shownFamily) private var shownFamily
     let entry: GlanceEntry
 
+    var family: WidgetFamily { shownFamily ?? widgetFamily }
     var g: Glance? { entry.glance }
     var lang: Language { widgetLanguage(g) }
     var tr: Bool { lang == .tr }
     var headline: String { g?.headline(lang) ?? (tr ? "Uygulamayı aç" : "Open the app") }
     var trail: [Double?] { g?.trail ?? [] }
+    /// The band's light follows the night, as in the app: green inside the usual range, warm over it, cool under it.
+    var tint: Color { Theme.state(g?.side ?? 0) }
 
     var body: some View {
-        content.containerBackground(for: .widget) {
-            if family == .accessoryRectangular || family == .accessoryInline { Color.clear } else { NightBackground() }
+        content.faceBackground {
+            if family == .accessoryRectangular || family == .accessoryInline { Color.clear } else { NightBackground(tint: tint) }
         }
     }
 
-    var kicker: some View {
-        Text(tr ? "Toparlanma" : "Recovery").font(.system(size: 12)).foregroundStyle(Theme.secondary)
-    }
+    var kicker: some View { WidgetCaption(text: tr ? "Toparlanma" : "Recovery") }
 
     @ViewBuilder var content: some View {
         switch family {
@@ -167,20 +159,20 @@ struct HorizonWidgetView: View {
         case .systemLarge:
             VStack(alignment: .leading, spacing: 0) {
                 kicker
-                HorizonGlance(trail: trail).frame(height: 92).padding(.horizontal, -16)
+                // The picture takes the room the six rows leave.
+                HorizonGlance(trail: trail, tint: tint).frame(minHeight: 70, maxHeight: .infinity).padding(.horizontal, -16)
                 Text(headline).font(.system(size: 24, design: .serif)).foregroundStyle(Theme.label).lineLimit(1).minimumScaleFactor(0.6)
-                VStack(spacing: 10) {
-                    ForEach(g?.marks ?? [], id: \.kind) { MarkRow(mark: $0, lang: lang) }
+                VStack(spacing: 11) {
+                    ForEach(g?.marks ?? [], id: \.kind) { MarkRow(mark: $0, lang: lang, compact: true) }
                 }
-                .padding(.top, 12)
-                Spacer(minLength: 0)
+                .padding(.top, 14)
             }
             .padding(16)
             .privacySensitive()
         case .systemMedium:
             VStack(alignment: .leading, spacing: 0) {
                 kicker
-                HorizonGlance(trail: trail).frame(maxHeight: .infinity).padding(.horizontal, -16)
+                HorizonGlance(trail: trail, tint: tint).frame(maxHeight: .infinity).padding(.horizontal, -16)
                 Text(headline).font(.system(size: 22, design: .serif)).foregroundStyle(Theme.label).lineLimit(1).minimumScaleFactor(0.6)
             }
             .padding(16)
@@ -188,7 +180,7 @@ struct HorizonWidgetView: View {
         default:
             VStack(alignment: .leading, spacing: 0) {
                 kicker
-                HorizonGlance(trail: Array(trail.suffix(7))).frame(maxHeight: .infinity).padding(.horizontal, -14)
+                HorizonGlance(trail: Array(trail.suffix(7)), tint: tint).frame(maxHeight: .infinity).padding(.horizontal, -14)
                 Text(headline).font(.system(size: 17, design: .serif)).foregroundStyle(Theme.label).lineLimit(2).minimumScaleFactor(0.7)
             }
             .padding(14)
@@ -200,11 +192,13 @@ struct HorizonWidgetView: View {
 // MARK: - Rows
 
 struct RowsWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.shownFamily) private var shownFamily
     let entry: GlanceEntry
     /// The sleep and load rows only.
     let rest: Bool
 
+    var family: WidgetFamily { shownFamily ?? widgetFamily }
     var g: Glance? { entry.glance }
     var lang: Language { widgetLanguage(g) }
 
@@ -227,22 +221,26 @@ struct RowsWidgetView: View {
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .privacySensitive()
-        .containerBackground(for: .widget) { NightBackground() }
+        .faceBackground { NightBackground() }
     }
 }
 
 // MARK: - One measure
 
 struct MeasureWidgetView: View {
-    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetFamily) private var widgetFamily
+    @Environment(\.shownFamily) private var shownFamily
     let entry: GlanceEntry
     let kind: Trail.Measure.Kind
 
+    var family: WidgetFamily { shownFamily ?? widgetFamily }
     var g: Glance? { entry.glance }
     var lang: Language { widgetLanguage(g) }
     var mark: Glance.Mark? { g?.mark(kind) }
     var name: String { Trail.name(kind, lang) }
     var word: String { g == nil ? (lang == .tr ? "Uygulamayı aç" : "Open the app") : Trail.word(kind, side: mark?.side, lang) }
+    /// The word as a line of its own: "Alışılmışın üstünde".
+    var sentence: String { word.prefix(1).uppercased(with: Locale(identifier: lang.rawValue)) + word.dropFirst() }
 
     /// A few letters for the lock screen's circle.
     var short: String {
@@ -257,8 +255,8 @@ struct MeasureWidgetView: View {
     }
 
     var body: some View {
-        content.containerBackground(for: .widget) {
-            if family == .systemSmall { NightBackground() } else { Color.clear }
+        content.faceBackground {
+            if family == .systemSmall { NightBackground(tint: Theme.state(mark?.side ?? 0)) } else { Color.clear }
         }
     }
 
@@ -278,19 +276,20 @@ struct MeasureWidgetView: View {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
-                Text(word).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
+                Text(sentence).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
                 MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, weight: 4).frame(height: 12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .privacySensitive()
         default:
             VStack(alignment: .leading, spacing: 0) {
-                Text(name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.label).lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 0)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    StateMark(side: mark?.side).fill(color).frame(width: 9, height: 9)
-                    Text(word).font(.system(size: 19, design: .serif)).foregroundStyle(Theme.label).lineLimit(2).minimumScaleFactor(0.6)
+                HStack(spacing: 6) {
+                    WidgetCaption(text: name)
+                    Spacer(minLength: 4)
+                    StateMark(side: mark?.side).fill(color).frame(width: 8, height: 8)
                 }
+                Spacer(minLength: 4)
+                Text(sentence).font(.system(size: 19, design: .serif)).foregroundStyle(Theme.label).lineLimit(2).minimumScaleFactor(0.6)
                 MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, color: color, weight: 6).frame(height: 18).padding(.top, 10)
             }
             .padding(14)

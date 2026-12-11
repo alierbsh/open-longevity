@@ -55,6 +55,21 @@ public struct Glance: Sendable, Codable, Equatable {
     /// "Her zamanki gibisin": the hero's headline, for the widgets.
     public func headline(_ lang: Language) -> String { Trail.headline(recovery, level: recoveryLevel, past: false, lang) }
 
+    /// Which side of the usual range the night sits on (−1 under, 0 inside, 1 over); nil while it has no place.
+    public var side: Int? { recoveryLevel.map { $0 > 0 ? 1 : ($0 < 0 ? -1 : 0) } }
+
+    /// "Yaşından biraz genç duruyorsun": Body Age against the person's age, once there is one.
+    public func healthAgeStand(_ lang: Language) -> String? {
+        guard let h = healthAge, let a = age else { return nil }
+        return HealthspanPage.stand(h, age: a, lang)
+    }
+
+    /// The Healthspan picture's arcs for a widget: one a year, the age, Body Age and its range.
+    public func rings(_ lang: Language) -> HealthspanPage.Rings? {
+        guard let a = age, a > 0, a <= HealthspanPage.Rings.oldest else { return nil }
+        return HealthspanPage.Rings(age: a, body: healthAge, low: healthAgeLow, high: healthAgeHigh, lang)
+    }
+
     /// `age` (years, as Health has it) adds Body Age; `lang` is the language the app shows.
     public init(_ s: Snapshot, updated: Int? = nil, age: Double? = nil, lang: Language? = nil) {
         day = s.day

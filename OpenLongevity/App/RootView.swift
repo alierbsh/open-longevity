@@ -5,6 +5,15 @@ struct RootView: View {
     @State private var tab = ScreenshotMode.tab
 
     var body: some View {
+        #if DEBUG
+        // The widgets' pictures (the Screenshots workflow): the page that draws them all.
+        if ScreenshotMode.screen == "widgets" { WidgetGallery() } else { tabs }
+        #else
+        tabs
+        #endif
+    }
+
+    var tabs: some View {
         TabView(selection: $tab) {
             Tab(model.tr ? "Bugün" : "Today", systemImage: "sun.max", value: 0) { TodayView() }
             Tab(model.tr ? "Eğilimler" : "Trends", systemImage: "chart.line.uptrend.xyaxis", value: 1) { TrendsView() }

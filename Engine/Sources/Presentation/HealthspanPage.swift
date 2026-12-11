@@ -10,6 +10,18 @@ public struct HealthspanPage: Sendable, Codable {
     /// The health age's name on every screen, in both languages.
     public static let bodyAge = "Body Age"
 
+    /// How Body Age stands against the person's completed years, as the hero says it: "Yaşından biraz genç
+    /// duruyorsun" / "You look a little younger than your age". Under a year is "a little"; the same to a tenth is
+    /// "your age".
+    public static func stand(_ body: Double, age: Int, _ lang: Language) -> String {
+        let tr = lang == .tr
+        let d = body - Double(age)
+        if abs(d) < 0.05 { return tr ? "Yaşınla aynı duruyorsun" : "You look your age" }
+        let little = abs(d) < 1
+        if tr { return "Yaşından " + (little ? "biraz " : "") + (d < 0 ? "genç" : "büyük") + " duruyorsun" }
+        return "You look " + (little ? "a little " : "") + (d < 0 ? "younger" : "older") + " than your age"
+    }
+
     /// The hero's picture: the person's years as arcs around one centre, like growth rings. The last whole year is
     /// the dashed arc; Body Age is the bright one with its range as a band, inside the dashed arc when it is in the
     /// person's favour and outside when it is against them.
