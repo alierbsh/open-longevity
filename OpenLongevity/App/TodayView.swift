@@ -140,7 +140,44 @@ struct TodayHero: View {
         .coordinateSpace(.named("hero"))
         .clipped()
         .sensoryFeedback(.selection, trigger: ago)
+        #if DEBUG
+        .task(id: nights.count) { await demo() }
+        #endif
     }
+
+    #if DEBUG
+    /// The workflow's film (`-OLDemo 1`): the opening once more, then the lens taken back through the nights and
+    /// returned the way a finger does it, for as long as the page is up.
+    private func demo() async {
+        let nights = trail?.nights ?? []
+        guard ScreenshotMode.demo, nights.count > 10 else { return }
+        let geo = SceneGeometry.nights(size: size, positions: nights.map(\.position))
+        let last = nights.count - 1
+        try? await Task.sleep(for: .seconds(6))
+        while !Task.isCancelled {
+            motion = SceneMotion()
+            try? await Task.sleep(for: .seconds(4.5))
+            for (from, to, seconds) in [(last, last - 9, 3.0), (last - 9, last - 4, 1.8), (last - 4, last, 1.8)] {
+                let steps = Int(seconds * 60)
+                for step in 0...steps where !Task.isCancelled {
+                    let u = Double(step) / Double(steps)
+                    let x = geo.xs[from] + (geo.xs[to] - geo.xs[from]) * u * u * (3 - 2 * u)
+                    dragX = x
+                    if !hintSeen { hintSeen = true }
+                    let now = last - geo.nearest(x)
+                    if now != ago {
+                        ago = now
+                        motion.nudge()
+                    }
+                    try? await Task.sleep(for: .milliseconds(16))
+                }
+                dragX = nil
+                show(nights)
+                try? await Task.sleep(for: .seconds(to == last ? 3 : 1.6))
+            }
+        }
+    }
+    #endif
 
     /// The lens goes to night `i` of the trail.
     private func choose(_ i: Int, _ nights: [Trail.Night]) {

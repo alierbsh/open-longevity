@@ -79,6 +79,17 @@ struct RingsHero: View {
         .frame(width: size.width, height: size.height)
         .clipped()
         .onScrollVisibilityChange(threshold: 0.02) { onScreen = $0 }
+        #if DEBUG
+        // The workflow's film (`-OLDemo 1`): the arcs grow out of the centre again every few seconds.
+        .task {
+            guard ScreenshotMode.demo else { return }
+            try? await Task.sleep(for: .seconds(6))
+            while !Task.isCancelled {
+                motion = RingsMotion()
+                try? await Task.sleep(for: .seconds(6))
+            }
+        }
+        #endif
     }
 
     @ViewBuilder private func words(shown: Double?, left: [HealthspanPage.Contribution], tr: Bool) -> some View {
