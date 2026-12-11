@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// The README's pictures, taken on a simulator (the Screenshots workflow): `-OLScreen today` opens the app on sample
 /// data, without the first-run pages, on that screen: today, recovery, sleep, load, daytime, vitals, trends,
@@ -18,6 +18,9 @@ enum ScreenshotMode {
     /// the nights and returns as it does under a finger. A simulator draws a scene's first moments in fits and starts,
     /// so a film of the launch alone misses the opening.
     static let demo = on && UserDefaults.standard.bool(forKey: "OLDemo")
+    /// The film is made in slow motion and sped up again afterwards: a build machine's simulator draws a busy scene
+    /// only a few times a second, and slowed this many times those are frames enough for smooth movement.
+    static let slow: Double = demo ? 5 : 1
 
     /// The tab the screen is on: 0 Today, 1 Trends, 2 Healthspan.
     static var tab: Int {
@@ -39,4 +42,9 @@ enum ScreenshotMode {
         default: return nil
         }
     }
+}
+
+extension Animation {
+    /// The animation as written, except in the workflow's film, where it is slowed like everything else in it.
+    var filmed: Animation { ScreenshotMode.slow == 1 ? self : speed(1 / ScreenshotMode.slow) }
 }

@@ -209,7 +209,7 @@ final class SceneMotion {
 
     func frame(now: Date, size: CGSize, target: [Float], targetDots: [Float], restX: Double, dragX: Double?, pressed: Bool,
                follow: Bool, rideFrom: Double?, appear: Int, breaths: Double, still: Bool) -> Frame {
-        let dt = last.map { min(max(now.timeIntervalSince($0), 0), 0.05) } ?? 0
+        let dt = last.map { min(max(now.timeIntervalSince($0), 0) / ScreenshotMode.slow, 0.05) } ?? 0
         last = now
         let width = Double(size.width)
         if appeared != appear || curve.count != target.count {
@@ -475,7 +475,7 @@ struct RangeLine: View {
                         .frame(width: 12, height: 12)
                         .shadow(color: color.opacity(0.9), radius: 7)
                         .position(x: min(max(dot * w, 8), w - 8), y: 10)
-                        .animation(reduceMotion ? nil : .spring(duration: 0.5, bounce: 0.2), value: dot)
+                        .animation(reduceMotion ? nil : Animation.spring(duration: 0.5, bounce: 0.2).filmed, value: dot)
                 }
             }
         }

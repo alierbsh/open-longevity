@@ -49,8 +49,8 @@ struct TodayView: View {
                 }
                 .buttonStyle(.plain)
                 // Another night under the lens: numbers roll, the dots slide along their lines.
-                .animation(reduceMotion ? nil : .smooth(duration: 0.45), value: ago)
-                .animation(reduceMotion ? nil : .smooth(duration: 0.5), value: t.date)
+                .animation(reduceMotion ? nil : Animation.smooth(duration: 0.45).filmed, value: ago)
+                .animation(reduceMotion ? nil : Animation.smooth(duration: 0.5).filmed, value: t.date)
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
             }
@@ -147,16 +147,16 @@ struct TodayHero: View {
 
     #if DEBUG
     /// The workflow's film (`-OLDemo 1`): the opening once more, then the lens taken back through the nights and
-    /// returned the way a finger does it, for as long as the page is up.
+    /// returned the way a finger does it, for as long as the page is up. All of it in the film's slowed time.
     private func demo() async {
         let nights = trail?.nights ?? []
         guard ScreenshotMode.demo, nights.count > 10 else { return }
         let geo = SceneGeometry.nights(size: size, positions: nights.map(\.position))
-        let last = nights.count - 1
-        try? await Task.sleep(for: .seconds(6))
+        let last = nights.count - 1, slow = ScreenshotMode.slow
+        try? await Task.sleep(for: .seconds(10))
         while !Task.isCancelled {
             motion = SceneMotion()
-            try? await Task.sleep(for: .seconds(4.5))
+            try? await Task.sleep(for: .seconds(3.5 * slow))
             for (from, to, seconds) in [(last, last - 9, 3.0), (last - 9, last - 4, 1.8), (last - 4, last, 1.8)] {
                 let steps = Int(seconds * 60)
                 for step in 0...steps where !Task.isCancelled {
@@ -169,11 +169,11 @@ struct TodayHero: View {
                         ago = now
                         motion.nudge()
                     }
-                    try? await Task.sleep(for: .milliseconds(16))
+                    try? await Task.sleep(for: .seconds(slow / 60))
                 }
                 dragX = nil
                 show(nights)
-                try? await Task.sleep(for: .seconds(to == last ? 3 : 1.6))
+                try? await Task.sleep(for: .seconds((to == last ? 2.5 : 1.6) * slow))
             }
         }
     }

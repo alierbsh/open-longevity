@@ -80,13 +80,13 @@ struct RingsHero: View {
         .clipped()
         .onScrollVisibilityChange(threshold: 0.02) { onScreen = $0 }
         #if DEBUG
-        // The workflow's film (`-OLDemo 1`): the arcs grow out of the centre again every few seconds.
+        // The workflow's film (`-OLDemo 1`): the arcs grow out of the centre again, every five seconds of its slowed time.
         .task {
             guard ScreenshotMode.demo else { return }
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(10))
             while !Task.isCancelled {
                 motion = RingsMotion()
-                try? await Task.sleep(for: .seconds(6))
+                try? await Task.sleep(for: .seconds(5 * ScreenshotMode.slow))
             }
         }
         #endif
@@ -145,7 +145,7 @@ final class RingsMotion {
     func settled(_ target: Double?) -> Bool { last != nil && body == target }
 
     func frame(now: Date, target: Double?, still: Bool) -> Frame {
-        let dt = last.map { min(max(now.timeIntervalSince($0), 0), 0.05) } ?? 0
+        let dt = last.map { min(max(now.timeIntervalSince($0), 0) / ScreenshotMode.slow, 0.05) } ?? 0
         last = now
         if !still { time += dt; grown += dt }
         if let target {

@@ -84,16 +84,17 @@ jobs:
             done
             if [ "$FILM" = "true" ]; then
               # From the launch on: the sample person being worked out, the page appearing, then the page playing its
-              # opening again and, on Today, the lens going back through the nights (-OLDemo). The recorder is given
-              # a while to start: it has begun as late as after the page was up.
+              # opening again and, on Today, the lens going back through the nights (-OLDemo), all five times slower
+              # than life: speed the film up five times to see it as it is. The recorder is given a while to start
+              # (it has begun as late as after the page was up) and a good while to write the file out.
               xcrun simctl terminate "$UDID" $ID || true
               xcrun simctl io "$UDID" recordVideo --codec h264 --force "shots/$screen-$scroll-$lang.mp4" &
               REC=$!
               sleep 10
               xcrun simctl launch "$UDID" $ID -OLScreen "$screen" -OLScroll "$scroll" -OLDemo 1 -AppleLanguages "($lang)"
-              sleep 85
+              sleep 165
               kill -INT $REC
-              for i in $(seq 1 20); do kill -0 $REC 2>/dev/null || break; sleep 1; done
+              for i in $(seq 1 240); do kill -0 $REC 2>/dev/null || break; sleep 1; done
               kill -9 $REC 2>/dev/null || true
             fi
             ls -la shots
@@ -120,16 +121,17 @@ jobs:
             sleep 45
             xcrun simctl io "$UDID" screenshot "shots/widgets-$scroll-en.png"
           done
-          # Today: the trail draws in with the glass riding it, then the glass goes back through the nights (-OLDemo).
+          # Today: the trail draws in with the glass riding it, then the glass goes back through the nights (-OLDemo),
+          # five times slower than life.
           xcrun simctl terminate "$UDID" $ID || true
           xcrun simctl io "$UDID" recordVideo --codec h264 --force shots/today-en.mp4 &
           REC=$!
           sleep 10
           xcrun simctl launch "$UDID" $ID -OLScreen today -OLDemo 1 -AppleLanguages "(en)"
-          sleep 85
+          sleep 165
           kill -INT $REC
-          # simctl writes the video and sometimes stays alive afterwards; give it a moment, then end it.
-          for i in $(seq 1 20); do kill -0 $REC 2>/dev/null || break; sleep 1; done
+          # simctl writes the video out, which takes a while for a long one, and sometimes stays alive afterwards.
+          for i in $(seq 1 240); do kill -0 $REC 2>/dev/null || break; sleep 1; done
           kill -9 $REC 2>/dev/null || true
           ls -la shots
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
