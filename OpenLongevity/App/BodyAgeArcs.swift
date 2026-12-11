@@ -197,9 +197,9 @@ private struct ArcsDrawing {
     func light(in context: inout GraphicsContext) {
         let r: CGFloat = reach * 1.1
         let glow = Gradient(stops: [
-            Gradient.Stop(color: Theme.purple.opacity(0.30 * grown), location: 0),
-            Gradient.Stop(color: Theme.purple.opacity(0.11 * grown), location: 0.55),
-            Gradient.Stop(color: Theme.purple.opacity(0), location: 1),
+            Gradient.Stop(color: Theme.accent.opacity(0.30 * grown), location: 0),
+            Gradient.Stop(color: Theme.accent.opacity(0.11 * grown), location: 0.55),
+            Gradient.Stop(color: Theme.accent.opacity(0), location: 1),
         ])
         let disc = Path(ellipseIn: CGRect(x: centre.x - r, y: centre.y - r, width: 2 * r, height: 2 * r))
         context.fill(disc, with: .radialGradient(glow, center: centre, startRadius: 0, endRadius: r))
@@ -227,15 +227,15 @@ private struct ArcsDrawing {
             let decade: Bool = year % 10 == 0
             let base: Double = decade ? 0.58 : 0.26
             let alpha: Double = min((base + lift(rho)) * fade, 1)
-            lit.stroke(line(arc(rho)), with: .color(Theme.purpleLight.opacity(alpha)), lineWidth: decade ? 1.0 : 0.6)
+            lit.stroke(line(arc(rho)), with: .color(Theme.accentLight.opacity(alpha)), lineWidth: decade ? 1.0 : 0.6)
         }
     }
 
     /// Body Age: its range as a band with a glow under it, the estimate as the bright arc.
     func band(in context: inout GraphicsContext) {
         guard let body = rings.body else { return }
-        let tint: Color = rings.favorable ? Theme.purple : Theme.attention
-        let bright: Color = rings.favorable ? Theme.purpleLight : Theme.attentionText
+        let tint: Color = rings.favorable ? Theme.accent : Theme.attention
+        let bright: Color = rings.favorable ? Theme.accentLight : Theme.attentionText
         let outerEdge: [CGPoint] = arc(rings.radius(rings.high ?? body))
         let innerEdge: [CGPoint] = arc(rings.radius(rings.low ?? body))
         var area = Path()
@@ -311,7 +311,7 @@ struct BodyAgeLegend: View {
         if rings.legend.count == 3 {
             if rings.body != nil {
                 entry(rings.legend[0]) {
-                    Capsule().fill(rings.favorable ? Theme.purpleLight : Theme.attentionText).frame(width: 14, height: 3)
+                    Capsule().fill(rings.favorable ? Theme.accentLight : Theme.attentionText).frame(width: 14, height: 3)
                 }
             }
             entry(rings.legend[1]) {
@@ -320,7 +320,7 @@ struct BodyAgeLegend: View {
                     .frame(width: 16, height: 2)
             }
             entry(rings.legend[2]) {
-                Capsule().fill(Theme.purpleLight.opacity(0.6)).frame(width: 14, height: 1)
+                Capsule().fill(Theme.accentLight.opacity(0.6)).frame(width: 14, height: 1)
             }
         }
     }

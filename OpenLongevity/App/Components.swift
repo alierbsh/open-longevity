@@ -121,7 +121,7 @@ struct StatusBanner: View {
                 if let share = model.progress {
                     let percent = Int((share * 100).rounded())
                     ProgressView(value: share)
-                        .tint(Theme.purpleLight)
+                        .tint(Theme.accentLight)
                     Text(model.tr ? "Geçmiş okunuyor · %\(percent)" : "Reading your history · \(percent)%")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.soft)

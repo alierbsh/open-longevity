@@ -35,7 +35,7 @@ extension TrendsPage {
     public struct Change: Sendable, Codable, Equatable {
         public let title: String
         public let detail: String
-        /// The drift runs the good way (purple) or the bad way (orange).
+        /// The drift runs the good way (green) or the bad way (orange).
         public let favorable: Bool
     }
 

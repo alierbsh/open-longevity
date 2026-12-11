@@ -226,7 +226,7 @@ extension Today {
             note = tr ? "Her saatin alışılmış aralığı \(Daytime.profileMinDays) günlük veriden sonra çizilir."
                       : "Each hour's usual range is drawn after \(Daytime.profileMinDays) days of data."
         } else {
-            note = tr ? "Mor bant saatin alışılmış aralığı." : "The purple band is each hour's usual range."
+            note = tr ? "Yeşil bant saatin alışılmış aralığı." : "The green band is each hour's usual range."
         }
         if !above.isEmpty {
             let times = above.map { Format.clock(Int($0.from * 3600)) + "–" + Format.clock(Int($0.to * 3600)) }.joined(separator: ", ")

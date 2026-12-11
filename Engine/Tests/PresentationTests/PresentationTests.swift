@@ -579,7 +579,7 @@ final class TodayCardsTests: XCTestCase {
         XCTAssertFalse(chart.line.isEmpty)
         XCTAssertEqual(chart.now, 16)
         XCTAssertTrue(chart.low < chart.high)
-        XCTAssertTrue(t.day.note.hasPrefix("Mor bant saatin alışılmış aralığı."))
+        XCTAssertTrue(t.day.note.hasPrefix("Yeşil bant saatin alışılmış aralığı."))
         XCTAssertEqual(t.night.tiles.count, 6)
         let hr = t.night.tiles[0]
         XCTAssertNotNil(hr.value)

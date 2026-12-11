@@ -134,8 +134,8 @@ struct TodayWidgetView: View {
 
     @ViewBuilder var background: some View {
         switch family {
-        case .systemSmall: WidgetGlow(color: Theme.purple, center: UnitPoint(x: 0.5, y: 0.75), opacity: 0.30)
-        case .systemMedium: WidgetGlow(color: Theme.purple, center: UnitPoint(x: 0.15, y: 0.7), opacity: 0.22)
+        case .systemSmall: WidgetGlow(color: Theme.accent, center: UnitPoint(x: 0.5, y: 0.75), opacity: 0.30)
+        case .systemMedium: WidgetGlow(color: Theme.accent, center: UnitPoint(x: 0.15, y: 0.7), opacity: 0.22)
         default: Color.clear
         }
     }
@@ -427,7 +427,7 @@ struct HealthspanWidgetView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .containerBackground(for: .widget) { WidgetGlow(color: Theme.purple, center: UnitPoint(x: 0.15, y: 0.15), opacity: 0.22) }
+        .containerBackground(for: .widget) { WidgetGlow(color: Theme.accent, center: UnitPoint(x: 0.15, y: 0.15), opacity: 0.22) }
     }
 }
 
@@ -459,14 +459,14 @@ struct HealthAxis: View {
             let w = geo.size.width, mid = geo.size.height / 2
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(LinearGradient(colors: [Theme.purple.opacity(0.35), Color(hex: 0x252936), Theme.attention.opacity(0.3)],
+                    .fill(LinearGradient(colors: [Theme.accent.opacity(0.35), Color(hex: 0x252936), Theme.attention.opacity(0.3)],
                                          startPoint: .leading, endPoint: .trailing))
                     .frame(height: 6)
                     .position(x: w / 2, y: mid)
                 Rectangle().fill(Color.white.opacity(0.5)).frame(width: 2, height: 18).position(x: w / 2, y: mid)
                 if let a = axis {
                     let lo = min(a.low, a.high), hi = max(a.low, a.high)
-                    Capsule().fill(Theme.purpleLight.opacity(0.7))
+                    Capsule().fill(Theme.accentLight.opacity(0.7))
                         .frame(width: max((hi - lo) * w, 12), height: 12)
                         .position(x: (lo + hi) / 2 * w, y: mid)
                     Circle().fill(Color.white)

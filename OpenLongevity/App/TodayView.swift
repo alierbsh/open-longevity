@@ -103,7 +103,7 @@ struct RecoveryHero: View {
     var calm = false
 
     var body: some View {
-        DesignCard(glow: Theme.purple, glowCenter: UnitPoint(x: 0.5, y: 0.18), glowStrength: 0.30, radius: 26,
+        DesignCard(glow: Theme.accent, glowCenter: UnitPoint(x: 0.5, y: 0.18), glowStrength: 0.30, radius: 26,
                    padding: EdgeInsets(top: 16, leading: 16, bottom: 14, trailing: 16)) {
             HStack {
                 Caption(text: title)
@@ -172,14 +172,14 @@ struct HeroArc: View {
             switch style {
             case .normal:
                 ArcShape(from: RecoveryArc.angle(-2), to: RecoveryArc.angle(2), radius: r, center: c, reveal: reveal)
-                    .stroke(Theme.purple.opacity(0.30), style: StrokeStyle(lineWidth: 16))
+                    .stroke(Theme.accent.opacity(0.30), style: StrokeStyle(lineWidth: 16))
                 ArcShape(from: RecoveryArc.angle(-1), to: RecoveryArc.angle(1), radius: r, center: c, reveal: reveal)
-                    .stroke(Theme.purple, style: StrokeStyle(lineWidth: 16))
-                    .shadow(color: Theme.purple.opacity(0.7), radius: 8)
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 16))
+                    .shadow(color: Theme.accent.opacity(0.7), radius: 8)
             case .calibrating:
                 // A provisional range: dashed.
                 ArcShape(from: RecoveryArc.angle(-1), to: RecoveryArc.angle(1), radius: r, center: c, reveal: reveal)
-                    .stroke(Theme.purple.opacity(0.85), style: StrokeStyle(lineWidth: 16, dash: [7, 6]))
+                    .stroke(Theme.accent.opacity(0.85), style: StrokeStyle(lineWidth: 16, dash: [7, 6]))
             case .empty:
                 ArcShape(from: 180, to: 360, radius: r, center: c, reveal: reveal)
                     .stroke(Color.white.opacity(0.12), style: StrokeStyle(lineWidth: 1, dash: [3, 5]))
@@ -269,8 +269,8 @@ struct CalibrationDots: View {
             HStack(spacing: 4) {
                 ForEach(0..<14, id: \.self) { i in
                     Circle()
-                        .fill(i < done ? Theme.purple : Color.clear)
-                        .overlay(Circle().stroke(i < done ? Theme.purple : Color.white.opacity(0.18), lineWidth: 1.5))
+                        .fill(i < done ? Theme.accent : Color.clear)
+                        .overlay(Circle().stroke(i < done ? Theme.accent : Color.white.opacity(0.18), lineWidth: 1.5))
                         .frame(width: 10, height: 10)
                 }
             }
@@ -293,7 +293,7 @@ struct PartsList: View {
                 HStack(spacing: 5) {
                     Image(systemName: part.works ? "checkmark.circle.fill" : "circle.dashed")
                         .scaledFont(12, .semibold)
-                        .foregroundStyle(part.works ? Theme.purpleLight : Theme.secondary)
+                        .foregroundStyle(part.works ? Theme.accentLight : Theme.secondary)
                     Text(part.text).scaledFont(12).foregroundStyle(part.works ? Theme.soft : Theme.secondary)
                 }
             }
@@ -325,7 +325,7 @@ struct ChipView: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.track).frame(height: 4)
                     if chip.banded {
-                        Capsule().fill(Theme.purple).frame(width: w / 3, height: 4).offset(x: w / 3)
+                        Capsule().fill(Theme.accent).frame(width: w / 3, height: 4).offset(x: w / 3)
                     }
                     if let dot = chip.dot {
                         Circle().fill(.white)
@@ -528,7 +528,7 @@ struct DayChartView: View {
                         p.addLines(run.map { CGPoint(x: x($0.hour), y: y($0.high)) } + run.reversed().map { CGPoint(x: x($0.hour), y: y($0.low)) })
                         p.closeSubpath()
                     }
-                    .fill(Theme.purple.opacity(0.20))
+                    .fill(Theme.accent.opacity(0.20))
                 }
                 ForEach(chart.workouts.indices, id: \.self) { i in
                     let s = chart.workouts[i]
@@ -710,7 +710,7 @@ struct Sparkline: View {
             let y = { (v: Double) in 3 + (1 - v) * (h - 6) }
             ZStack(alignment: .topLeading) {
                 if let lo = bandLow, let hi = bandHigh {
-                    RoundedRectangle(cornerRadius: 3).fill(Theme.purple.opacity(0.22))
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.accent.opacity(0.22))
                         .frame(width: w, height: max(y(lo) - y(hi), 2))
                         .offset(y: y(hi))
                 }

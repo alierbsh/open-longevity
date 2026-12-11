@@ -210,7 +210,7 @@ struct BandSeries: View {
             let y = { (v: Double) -> Double in 4 + (1 - v) * (h - 8) }
             ZStack(alignment: .topLeading) {
                 if let lo = series.bandLow, let hi = series.bandHigh {
-                    RoundedRectangle(cornerRadius: 4).fill(Theme.purple.opacity(0.20))
+                    RoundedRectangle(cornerRadius: 4).fill(Theme.accent.opacity(0.20))
                         .frame(width: w, height: max(y(lo) - y(hi), 2))
                         .offset(y: y(hi))
                 }
@@ -256,7 +256,7 @@ struct RecoveryDetailView: View {
 
     var body: some View {
         DetailScreen(title: d.title, subtitle: d.subtitle, date: d.date) {
-            DesignCard(glow: Theme.purple, glowCenter: UnitPoint(x: 0.5, y: 0.18), glowStrength: 0.30, radius: 26) {
+            DesignCard(glow: Theme.accent, glowCenter: UnitPoint(x: 0.5, y: 0.18), glowStrength: 0.30, radius: 26) {
                 HeroArc(position: d.position, word: d.word, evidence: d.evidence, below: hero.below, above: hero.above,
                         style: d.progress != nil ? .calibrating : (d.position == nil ? .empty : .normal))
                     .frame(width: 300, height: 176)
@@ -265,7 +265,7 @@ struct RecoveryDetailView: View {
                     CalibrationDots(done: n, text: nil).padding(.top, 6)
                 }
                 if d.legend.count == 3 {
-                    Legend(items: [(Theme.purple, d.legend[0]), (Theme.purple.opacity(0.30), d.legend[1]),
+                    Legend(items: [(Theme.accent, d.legend[0]), (Theme.accent.opacity(0.30), d.legend[1]),
                                    (Color(hex: 0x252936), d.legend[2])])
                         .frame(maxWidth: .infinity)
                         .padding(.top, 6)
@@ -276,7 +276,7 @@ struct RecoveryDetailView: View {
                 HStack {
                     Caption(text: d.inputsTitle)
                     Spacer()
-                    Legend(items: [(Theme.purple.opacity(0.35), d.inputsLegend)])
+                    Legend(items: [(Theme.accent.opacity(0.35), d.inputsLegend)])
                 }
                 ForEach(d.inputs.indices, id: \.self) { i in
                     InputRowView(row: d.inputs[i], title: d.inputs[i].name + " · " + d.inputsTitle).padding(.top, 12)
@@ -314,7 +314,7 @@ struct RecoveryDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if let legend = chart.legend, legend.count == 3, chart.level != nil {
                         Legend(items: [(Theme.label, legend[0]), (Theme.label.opacity(0.35), legend[1]),
-                                       (Theme.purple.opacity(0.35), legend[2])])
+                                       (Theme.accent.opacity(0.35), legend[2])])
                             .padding(.top, 8)
                     }
                     EveningChartView(chart: chart, title: d.eveningName).frame(height: 96).padding(.top, 8)
@@ -330,7 +330,7 @@ struct RecoveryDetailView: View {
                     Caption(text: d.monthTitle)
                     Spacer()
                     if d.monthLegend.count == 2 {
-                        Legend(items: [(Theme.label, d.monthLegend[0]), (Theme.purple.opacity(0.35), d.monthLegend[1])])
+                        Legend(items: [(Theme.label, d.monthLegend[0]), (Theme.accent.opacity(0.35), d.monthLegend[1])])
                     }
                 }
                 BandSeries(series: d.month, mean: d.monthMean, title: d.monthTitle, summary: d.monthSummary)
@@ -364,7 +364,7 @@ struct InputRowView: View {
                 if let tag = row.tag {
                     Text(tag)
                         .scaledFont(11, .bold)
-                        .foregroundStyle(row.zone == .far ? Theme.attentionText : Theme.purpleText)
+                        .foregroundStyle(row.zone == .far ? Theme.attentionText : Theme.accentText)
                         .padding(.top, 2)
                 }
             }
@@ -430,7 +430,7 @@ struct EveningChartView: View {
             let y = { (v: Double) in 4 + (1 - v) * (h - 8) }
             ZStack(alignment: .topLeading) {
                 if let lo = chart.bandLow, let hi = chart.bandHigh {
-                    RoundedRectangle(cornerRadius: 4).fill(Theme.purple.opacity(0.20))
+                    RoundedRectangle(cornerRadius: 4).fill(Theme.accent.opacity(0.20))
                         .frame(width: w, height: max(y(lo) - y(hi), 2))
                         .offset(y: y(hi))
                 }
@@ -1007,7 +1007,7 @@ struct VitalsDetailView: View {
 
     var body: some View {
         DetailScreen(title: d.title, subtitle: d.subtitle, date: d.date) {
-            DesignCard(glow: Theme.purple, glowStrength: 0.18) {
+            DesignCard(glow: Theme.accent, glowStrength: 0.18) {
                 Text(d.sentence).scaledFont(19, .bold).foregroundStyle(Theme.label)
                     .fixedSize(horizontal: false, vertical: true)
                 Label(d.flag, systemImage: d.flagged ? "exclamationmark.triangle.fill" : "checkmark.circle")
@@ -1139,7 +1139,7 @@ struct LoadDetailView: View {
                 HStack {
                     Caption(text: d.weeksTitle)
                     Spacer()
-                    Legend(items: [(Theme.purple.opacity(0.35), d.weeksLegend)])
+                    Legend(items: [(Theme.accent.opacity(0.35), d.weeksLegend)])
                 }
                 BandSeries(series: d.weeks, title: d.weeksTitle).frame(height: 100).padding(.top, 10)
                 Note(text: d.weeksNote).padding(.top, 8)
@@ -1193,7 +1193,7 @@ struct WeekBars: View {
 struct ZonesBar: View {
     @EnvironmentObject var model: AppModel
     let minutes: [Double]
-    static let colors = [Color(hex: 0x3A4255), Color(hex: 0x2F5FC4), Theme.load, Theme.purple, Theme.healthspan]
+    static let colors = [Color(hex: 0x3A4255), Color(hex: 0x2F5FC4), Theme.load, Theme.accent, Theme.healthspan]
 
     var body: some View {
         GeometryReader { g in

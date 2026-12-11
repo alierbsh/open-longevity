@@ -1,6 +1,6 @@
 """Draws the app icon: the Recovery arc on the app's dark background.
 
-The purple band is the usual range (±1 spread), the faint band ±2, the white dot a night inside the usual range.
+The green band is the usual range (±1 spread), the faint band ±2, the white dot a night inside the usual range.
 Writes the iPhone icon (light, dark and tinted) and the watch icon into the asset catalogs:
 
     python3 Icon/make_icon.py
@@ -11,6 +11,7 @@ import os
 from PIL import Image, ImageDraw, ImageFilter
 
 S = 2048  # drawn at twice the size, then halved for smooth edges
+ACCENT = 0x0C9D49  # Theme.accent
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
@@ -38,7 +39,7 @@ def cap(draw, c, r, deg, color, width):
 def icon(center_y, radius, width, background=True, gray=False):
     img = Image.new("RGBA", (S, S), (0, 0, 0, 255) if gray else (0, 0, 0, 0))
     if background and not gray:
-        # The app's background: a dark vertical gradient with a soft purple glow behind the arc.
+        # The app's background: a dark vertical gradient with a soft green glow behind the arc.
         top, bottom = hex_rgb(0x161A27), hex_rgb(0x07080C)
         grad = Image.new("RGBA", (1, S))
         for y in range(S):
@@ -47,12 +48,12 @@ def icon(center_y, radius, width, background=True, gray=False):
         img = grad.resize((S, S))
         glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
         g = ImageDraw.Draw(glow)
-        g.ellipse([S * 0.22, center_y - radius * 1.1, S * 0.78, center_y + radius * 0.25], fill=hex_rgb(0x7C6CFF, 46))
+        g.ellipse([S * 0.22, center_y - radius * 1.1, S * 0.78, center_y + radius * 0.25], fill=hex_rgb(ACCENT, 46))
         img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(S * 0.08)))
     c = (S / 2, center_y)
     track = (70, 70, 70, 255) if gray else hex_rgb(0x252936)
-    near = (130, 130, 130, 255) if gray else hex_rgb(0x7C6CFF, 95)
-    usual = (230, 230, 230, 255) if gray else hex_rgb(0x7C6CFF)
+    near = (130, 130, 130, 255) if gray else hex_rgb(ACCENT, 95)
+    usual = (230, 230, 230, 255) if gray else hex_rgb(ACCENT)
     d = ImageDraw.Draw(img)
     arc(d, c, radius, 180, 360, track, width)
     cap(d, c, radius - width / 2, 180, track, width)

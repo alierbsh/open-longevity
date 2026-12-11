@@ -19,7 +19,7 @@ struct WatchRootView: View {
                 let now = LocalTime.seconds(context.date)
                 TabView {
                     RecoveryWatchPage(g: g, lang: lang, now: now)
-                        .containerBackground(Theme.purple.opacity(0.45).gradient, for: .tabView)
+                        .containerBackground(Theme.accent.opacity(0.45).gradient, for: .tabView)
                     SleepWatchPage(g: g, lang: lang)
                         .containerBackground(Theme.sleep.opacity(0.40).gradient, for: .tabView)
                     LoadWatchPage(g: g, lang: lang)
@@ -33,7 +33,7 @@ struct WatchRootView: View {
             }
         } else {
             VStack(spacing: 8) {
-                Image(systemName: "iphone").font(.system(size: 28)).foregroundStyle(Theme.purpleLight)
+                Image(systemName: "iphone").font(.system(size: 28)).foregroundStyle(Theme.accentLight)
                 Text("Open Longevity").font(.headline)
                 Text(lang == .tr ? "iPhone’da uygulamayı aç. Sağlık’a bağlandıktan sonra özet buraya gelir."
                                  : "Open the app on your iPhone. Once it's connected to Health, the summary comes here.")

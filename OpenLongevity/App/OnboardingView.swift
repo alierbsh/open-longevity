@@ -94,7 +94,7 @@ struct OnboardingBackground: View {
     var body: some View {
         ZStack {
             LinearGradient(colors: [Theme.backgroundTop, Theme.backgroundBottom], startPoint: .top, endPoint: .center)
-            RadialGradient(colors: [Theme.purple.opacity(0.2), Theme.purple.opacity(0)], center: UnitPoint(x: 0.5, y: 0.18),
+            RadialGradient(colors: [Theme.accent.opacity(0.2), Theme.accent.opacity(0)], center: UnitPoint(x: 0.5, y: 0.18),
                            startRadius: 0, endRadius: 360)
         }
         .ignoresSafeArea()
@@ -117,8 +117,8 @@ struct PrimaryButton: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
-            .background(Theme.purple.opacity(enabled ? 1 : 0.35), in: Capsule())
-            .shadow(color: Theme.purple.opacity(enabled ? 0.35 : 0), radius: 12, y: 8)
+            .background(Theme.accent.opacity(enabled ? 1 : 0.35), in: Capsule())
+            .shadow(color: Theme.accent.opacity(enabled ? 0.35 : 0), radius: 12, y: 8)
         }
         .disabled(!enabled || busy)
     }
@@ -132,7 +132,7 @@ struct PageDots: View {
         HStack(spacing: 6) {
             ForEach(0..<count, id: \.self) { i in
                 Capsule()
-                    .fill(i == current ? Theme.purpleLight : Color(hex: 0x3A3F4E))
+                    .fill(i == current ? Theme.accentLight : Color(hex: 0x3A3F4E))
                     .frame(width: i == current ? 18 : 6, height: 6)
             }
         }
@@ -198,7 +198,7 @@ struct GlowCard<Content: View>: View {
 extension Onboarding.Part {
     var color: Color {
         switch self {
-        case .recovery: return Theme.purple
+        case .recovery: return Theme.accent
         case .sleep: return Theme.sleep
         case .load: return Theme.load
         case .healthspan: return Theme.healthspan
@@ -257,7 +257,7 @@ struct Pill: View {
     }
 }
 
-/// A purple band with a bright line running inside it: the person's own range.
+/// A green band with a bright line running inside it: the person's own range.
 struct BandPicture: View {
     var body: some View {
         Canvas { ctx, size in
@@ -279,12 +279,12 @@ struct BandPicture: View {
             var band = Path()
             band.addLines(up + Array(lo.reversed()))
             band.closeSubpath()
-            ctx.fill(band, with: .color(Theme.purple.opacity(0.2)))
-            ctx.stroke(band, with: .color(Theme.purple.opacity(0.55)), lineWidth: 1.5)
+            ctx.fill(band, with: .color(Theme.accent.opacity(0.2)))
+            ctx.stroke(band, with: .color(Theme.accent.opacity(0.55)), lineWidth: 1.5)
             var line = Path()
             line.addLines(mid)
             var glow = ctx
-            glow.addFilter(.shadow(color: Theme.purple.opacity(0.9), radius: 8))
+            glow.addFilter(.shadow(color: Theme.accent.opacity(0.9), radius: 8))
             glow.stroke(line, with: .color(Theme.healthspan), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
             if let end = mid.last {
                 let dot = Path(ellipseIn: CGRect(x: end.x - 8, y: end.y - 8, width: 16, height: 16))
@@ -308,12 +308,12 @@ struct HowPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             PageTitle(caption: text.howCaption, title: text.howTitle)
-            GlowCard(glow: Theme.purple, strength: 0) {
+            GlowCard(glow: Theme.accent, strength: 0) {
                 HStack {
                     Caption(text: text.chartCaption)
                     Spacer()
                     HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 2).fill(Theme.purple.opacity(0.32)).frame(width: 12, height: 8)
+                        RoundedRectangle(cornerRadius: 2).fill(Theme.accent.opacity(0.32)).frame(width: 12, height: 8)
                         Text(text.chartLegend).scaledFont(11).foregroundStyle(Theme.secondary)
                     }
                 }
@@ -358,16 +358,16 @@ struct NightsPicture: View {
             let x = { (i: Int) in (64 + Double(i) * 258 / 29) / 328 * w }
             let y = { (z: Double) in (10 + (3 - z) / 6 * 180) / 200 * h }
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 6).fill(Theme.purple.opacity(0.16))
+                RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.16))
                     .frame(width: w, height: y(-1) - y(1)).offset(y: y(1))
-                Text(text.usual).scaledFont(11, .bold).foregroundStyle(Theme.purpleText)
+                Text(text.usual).scaledFont(11, .bold).foregroundStyle(Theme.accentText)
                     .offset(x: 4, y: y(1) + 4)
                 Text(text.above).scaledFont(10).foregroundStyle(Theme.secondary).offset(x: 4, y: 4)
                 Text(text.below).scaledFont(10).foregroundStyle(Theme.secondary).offset(x: 4, y: h - 16)
                 Path { p in
                     p.addLines(Self.values.indices.map { CGPoint(x: x($0), y: y(Self.values[$0])) })
                 }
-                .stroke(Theme.purpleLight.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                .stroke(Theme.accentLight.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
                 ForEach(0..<(Self.values.count - 1), id: \.self) { i in
                     Circle().fill(Theme.healthspan).overlay(Circle().stroke(Theme.card, lineWidth: 2))
                         .frame(width: 7, height: 7)
@@ -449,8 +449,8 @@ struct OnboardingArc: View {
                 ArcShape(from: 180, to: 360, radius: r, center: c)
                     .stroke(Theme.track, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                 ArcShape(from: RecoveryArc.angle(-1), to: RecoveryArc.angle(1), radius: r, center: c)
-                    .stroke(Theme.purple, style: StrokeStyle(lineWidth: 10))
-                    .shadow(color: Theme.purple.opacity(0.8), radius: 6)
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 10))
+                    .shadow(color: Theme.accent.opacity(0.8), radius: 6)
                 let a = RecoveryArc.angle(0.3) * .pi / 180
                 Circle().fill(.white).overlay(Circle().stroke(Theme.card, lineWidth: 2))
                     .frame(width: 12, height: 12)
@@ -518,11 +518,11 @@ struct ExampleAxis: View {
             let share = { (years: Double) in 0.5 + years / 8 }
             ZStack {
                 Capsule()
-                    .fill(LinearGradient(colors: [Theme.purple.opacity(0.35), Color(hex: 0x252936), Theme.attention.opacity(0.3)],
+                    .fill(LinearGradient(colors: [Theme.accent.opacity(0.35), Color(hex: 0x252936), Theme.attention.opacity(0.3)],
                                          startPoint: .leading, endPoint: .trailing))
                     .frame(height: 6)
                     .position(x: w / 2, y: mid)
-                Capsule().fill(Theme.purpleLight.opacity(0.7))
+                Capsule().fill(Theme.accentLight.opacity(0.7))
                     .frame(width: (share(-0.55) - share(-2.15)) * w, height: 12)
                     .position(x: (share(-0.55) + share(-2.15)) / 2 * w, y: mid)
                 Rectangle().fill(.white.opacity(0.5)).frame(width: 2, height: 18).position(x: w / 2, y: mid)
@@ -544,7 +544,7 @@ struct PermissionPage: View {
             PageTitle(caption: text.permissionCaption, title: text.permissionTitle)
             Label(text.promise, systemImage: "lock")
                 .scaledFont(14, .bold)
-                .foregroundStyle(Theme.purpleText)
+                .foregroundStyle(Theme.accentText)
                 .padding(.top, 12)
             VStack(spacing: 0) {
                 ForEach(text.uses.indices, id: \.self) { i in
@@ -632,9 +632,9 @@ struct ProgressBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.track)
                 Capsule()
-                    .fill(lit ? Theme.purpleLight : Theme.purple.opacity(0.55))
+                    .fill(lit ? Theme.accentLight : Theme.accent.opacity(0.55))
                     .frame(width: g.size.width * min(max(share, 0), 1))
-                    .shadow(color: lit ? Theme.purple.opacity(0.9) : .clear, radius: 5)
+                    .shadow(color: lit ? Theme.accent.opacity(0.9) : .clear, radius: 5)
             }
         }
         .frame(height: 6)

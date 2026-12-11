@@ -16,14 +16,14 @@ struct HealthspanView: View {
                     DesignCard(padding: EdgeInsets(top: 14, leading: 12, bottom: 12, trailing: 12)) {
                         HStack(spacing: 8) {
                             let favorable = page.directionFavorable ?? true
-                            let tint = favorable ? Theme.purple : Theme.attention
+                            let tint = favorable ? Theme.accent : Theme.attention
                             Text(direction)
                                 .font(.caption.weight(.heavy))
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(tint.opacity(0.18), in: Capsule())
                                 .overlay(Capsule().stroke(tint.opacity(0.4), lineWidth: 1))
-                                .foregroundStyle(favorable ? Theme.purpleText : Theme.attentionText)
+                                .foregroundStyle(favorable ? Theme.accentText : Theme.attentionText)
                             if let detail = page.directionDetail {
                                 Text(detail).font(.caption.weight(.semibold)).foregroundStyle(Theme.secondary)
                             }
@@ -61,7 +61,7 @@ private struct Hero: View {
     let page: HealthspanPage
 
     var body: some View {
-        Card(glow: Theme.purple) {
+        Card(glow: Theme.accent) {
             Caption(text: page.heading)
             if let value = page.value {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -73,7 +73,7 @@ private struct Hero: View {
                 }
                 if let difference = page.difference {
                     Text(difference).font(.subheadline.weight(.semibold))
-                        .foregroundStyle(page.rings?.favorable == false ? Theme.attentionText : Theme.purpleText)
+                        .foregroundStyle(page.rings?.favorable == false ? Theme.attentionText : Theme.accentText)
                 }
                 if let rings = page.rings {
                     // The value and its range are written above; the arcs only draw them.
@@ -122,13 +122,13 @@ private struct AxisStrip: View {
             let w = g.size.width, mid = g.size.height / 2
             ZStack(alignment: .topLeading) {
                 Capsule()
-                    .fill(LinearGradient(colors: [Theme.purple.opacity(0.35), Theme.track, Theme.attention.opacity(0.3)],
+                    .fill(LinearGradient(colors: [Theme.accent.opacity(0.35), Theme.track, Theme.attention.opacity(0.3)],
                                          startPoint: .leading, endPoint: .trailing))
                     .frame(width: w, height: 8)
                     .offset(y: mid - 4)
                 let left = x(position.high, w), right = x(position.low, w)
                 Capsule()
-                    .fill(Theme.purpleLight.opacity(0.7))
+                    .fill(Theme.accentLight.opacity(0.7))
                     .frame(width: max(right - left, 6), height: 18)
                     .offset(x: left, y: mid - 9)
                 Rectangle().fill(Color.white.opacity(0.5)).frame(width: 2, height: 28).offset(x: w / 2 - 1, y: mid - 14)
@@ -189,7 +189,7 @@ private struct ContributionRow: View {
 
     var color: Color {
         guard let y = c.years, y != 0 else { return Theme.secondary }
-        return y > 0 ? Theme.purpleText : Theme.attentionText
+        return y > 0 ? Theme.accentText : Theme.attentionText
     }
 
     var body: some View {
@@ -252,7 +252,7 @@ private struct ContributionBar: View {
             let corners = y > 0 ? RectangleCornerRadii(topLeading: r, bottomLeading: r)
                                 : RectangleCornerRadii(bottomTrailing: r, topTrailing: r)
             UnevenRoundedRectangle(cornerRadii: corners, style: .continuous)
-                .fill(y > 0 ? Theme.purpleLight : Theme.attention)
+                .fill(y > 0 ? Theme.accentLight : Theme.attention)
                 .frame(width: l, height: Self.height)
                 .offset(x: y > 0 ? mid - l : mid)
         } else if years != nil {
@@ -266,7 +266,7 @@ private struct ChangeCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            BigNumber(text: card.value, size: 28, color: Theme.purpleText)
+            BigNumber(text: card.value, size: 28, color: Theme.accentText)
             Text(card.label).font(.caption.weight(.bold)).foregroundStyle(Theme.secondary)
             Text(card.title).font(.subheadline.weight(.bold)).foregroundStyle(Theme.label).padding(.top, 6)
                 .fixedSize(horizontal: false, vertical: true)
@@ -277,7 +277,7 @@ private struct ChangeCardView: View {
         .background {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Theme.card)
-                .overlay(RadialGradient(colors: [Theme.purple.opacity(0.18), .clear], center: .topLeading, startRadius: 0, endRadius: 160)
+                .overlay(RadialGradient(colors: [Theme.accent.opacity(0.18), .clear], center: .topLeading, startRadius: 0, endRadius: 160)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)))
         }
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.line, lineWidth: 1))
@@ -315,10 +315,10 @@ struct DirectionChart: View {
                     p.addLines(points.map { CGPoint(x: x($0), y: y($0.high)) } + points.reversed().map { CGPoint(x: x($0), y: y($0.low)) })
                     p.closeSubpath()
                 }
-                .fill(Theme.purple.opacity(0.22))
+                .fill(Theme.accent.opacity(0.22))
                 Path { p in p.addLines(points.map { CGPoint(x: x($0), y: y($0.favor)) }) }
-                    .stroke(Theme.purpleLight, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                    .shadow(color: Theme.purple.opacity(0.9), radius: 6)
+                    .stroke(Theme.accentLight, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    .shadow(color: Theme.accent.opacity(0.9), radius: 6)
                 if let last = points.last {
                     Circle().fill(.white).frame(width: 11, height: 11).shadow(color: .white.opacity(0.8), radius: 6)
                         .position(x: x(last), y: y(last.favor))

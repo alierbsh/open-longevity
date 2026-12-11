@@ -10,7 +10,7 @@ struct RootView: View {
             Tab(model.tr ? "Eğilimler" : "Trends", systemImage: "chart.line.uptrend.xyaxis", value: 1) { TrendsView() }
             Tab(model.tr ? "Uzun vade" : "Healthspan", systemImage: "hourglass", value: 2) { HealthspanView() }
         }
-        .tint(Theme.purpleLight)
+        .tint(Theme.accentLight)
         .preferredColorScheme(.dark)
         // Text grows with the phone's setting up to the third accessibility size; the cards reflow there.
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)

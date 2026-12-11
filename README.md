@@ -5,10 +5,10 @@
 <p align="center">
   <a href="https://github.com/alierbsh/open-longevity/actions/workflows/app.yml"><img alt="App build" src="https://github.com/alierbsh/open-longevity/actions/workflows/app.yml/badge.svg"></a>
   <a href="https://github.com/alierbsh/open-longevity/actions/workflows/engine.yml"><img alt="Engine tests" src="https://github.com/alierbsh/open-longevity/actions/workflows/engine.yml/badge.svg"></a>
-  <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-7C6CFF?logo=apple&logoColor=white">
-  <img alt="watchOS 10" src="https://img.shields.io/badge/watchOS-10-7C6CFF?logo=apple&logoColor=white">
-  <img alt="Swift" src="https://img.shields.io/badge/Swift-6-9D90FF?logo=swift&logoColor=white">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-B9B1FF"></a>
+  <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-0C9D49?logo=apple&logoColor=white">
+  <img alt="watchOS 10" src="https://img.shields.io/badge/watchOS-10-0C9D49?logo=apple&logoColor=white">
+  <img alt="Swift" src="https://img.shields.io/badge/Swift-6-4FDC93?logo=swift&logoColor=white">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-94E6B7"></a>
 </p>
 
 Open Longevity reads what your Apple Watch already writes to Apple Health and turns it into four readings, **Recovery, Sleep, Load and Healthspan**, each measured against **your own recent nights and days** rather than a population average. Everything is worked out on your iPhone. There is no account and no server, and nothing leaves the phone except a summary for your own Apple Watch.

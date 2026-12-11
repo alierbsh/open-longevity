@@ -13,9 +13,9 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(t.subtitle).scaledFont(13, .semibold).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
-                    DesignCard(glow: Theme.purple, glowStrength: 0.22) {
+                    DesignCard(glow: Theme.accent, glowStrength: 0.22) {
                         HStack(spacing: 10) {
-                            Image(systemName: "lock.iphone").scaledFont(22).foregroundStyle(Theme.purpleLight)
+                            Image(systemName: "lock.iphone").scaledFont(22).foregroundStyle(Theme.accentLight)
                             Text(t.privacyTitle).scaledFont(17, .bold).foregroundStyle(Theme.label)
                         }
                         Text(t.privacy).scaledFont(14).foregroundStyle(Theme.soft).padding(.top, 8)
@@ -26,7 +26,7 @@ struct SettingsView: View {
                             HStack {
                                 Caption(text: t.coverageTitle)
                                 Spacer()
-                                Legend(items: [(Theme.purple, t.legend[0]), (Theme.purple.opacity(0.35), t.legend[1]), (Theme.track, t.legend[2])])
+                                Legend(items: [(Theme.accent, t.legend[0]), (Theme.accent.opacity(0.35), t.legend[1]), (Theme.track, t.legend[2])])
                             }
                             CoverageGrid(nights: s.nights).frame(height: 7 * 14).padding(.top, 10)
                                 .chartAccessibility(t.coverageTitle, s.coverage)
@@ -74,7 +74,7 @@ struct SettingsView: View {
                                     .scaledFont(13).foregroundStyle(Theme.secondary)
                             }
                         }
-                        .tint(Theme.purple)
+                        .tint(Theme.accent)
                         .padding(.vertical, 8)
                         SettingsRow(title: t.language, value: t.languageValue, systemImage: nil) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -125,7 +125,7 @@ struct SettingsRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 if let systemImage {
-                    Image(systemName: systemImage).scaledFont(15).foregroundStyle(Theme.purpleLight).frame(width: 22)
+                    Image(systemName: systemImage).scaledFont(15).foregroundStyle(Theme.accentLight).frame(width: 22)
                 }
                 Text(title).scaledFont(16).foregroundStyle(Theme.label)
                 Spacer()
@@ -187,8 +187,8 @@ struct CoverageGrid: View {
 
     static func color(_ n: SettingsPage.Night) -> Color {
         switch n {
-        case .full: return Theme.purple
-        case .partial: return Theme.purple.opacity(0.35)
+        case .full: return Theme.accent
+        case .partial: return Theme.accent.opacity(0.35)
         case .none: return Theme.track
         }
     }

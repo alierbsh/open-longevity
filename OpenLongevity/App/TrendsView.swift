@@ -42,8 +42,8 @@ struct MetricChips: View {
                             .foregroundStyle(i == selected ? Color.white : Color(hex: 0xD9DCE5))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(i == selected ? Theme.purple : Theme.card2, in: Capsule())
-                            .overlay(Capsule().stroke(i == selected ? Theme.purple : Color.white.opacity(0.08), lineWidth: 1))
+                            .background(i == selected ? Theme.accent : Theme.card2, in: Capsule())
+                            .overlay(Capsule().stroke(i == selected ? Theme.accent : Color.white.opacity(0.08), lineWidth: 1))
                     }
                 }
             }
@@ -90,7 +90,7 @@ struct MetricChart: View {
     var body: some View {
         let s = metric.summary(days: days, lang)
         let points = Array(metric.days.suffix(days))
-        DesignCard(glow: Theme.purple, glowCenter: UnitPoint(x: 0.7, y: 0.2), glowStrength: 0.20, radius: 26,
+        DesignCard(glow: Theme.accent, glowCenter: UnitPoint(x: 0.7, y: 0.2), glowStrength: 0.20, radius: 26,
                    padding: EdgeInsets(top: 16, leading: 12, bottom: 12, trailing: 12)) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -107,10 +107,10 @@ struct MetricChart: View {
                 if let change = s.change {
                     Text(change)
                         .scaledFont(12, .heavy).monospacedDigit()
-                        .foregroundStyle(Theme.purpleText)
+                        .foregroundStyle(Theme.accentText)
                         .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(Theme.purple.opacity(0.18), in: Capsule())
-                        .overlay(Capsule().stroke(Theme.purple.opacity(0.4), lineWidth: 1))
+                        .background(Theme.accent.opacity(0.18), in: Capsule())
+                        .overlay(Capsule().stroke(Theme.accent.opacity(0.4), lineWidth: 1))
                         .padding(.top, 4)
                 }
             }
@@ -174,7 +174,7 @@ struct SeriesChart: View {
                         p.addLines(run.map { CGPoint(x: x($0), y: y(points[$0].high!)) } + run.reversed().map { CGPoint(x: x($0), y: y(points[$0].low!)) })
                         p.closeSubpath()
                     }
-                    .fill(Theme.purple.opacity(0.18))
+                    .fill(Theme.accent.opacity(0.18))
                 }
                 Path { p in
                     for i in points.indices {
@@ -186,8 +186,8 @@ struct SeriesChart: View {
                 .fill(Theme.soft.opacity(0.55))
                 ForEach(Self.runs(points.indices.map { points[$0].mean != nil }), id: \.lowerBound) { run in
                     Path { p in p.addLines(run.map { CGPoint(x: x($0), y: y(points[$0].mean!)) }) }
-                        .stroke(Theme.purpleLight, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-                        .shadow(color: Theme.purple.opacity(0.9), radius: 6)
+                        .stroke(Theme.accentLight, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                        .shadow(color: Theme.accent.opacity(0.9), radius: 6)
                 }
                 if let i = points.indices.last(where: { points[$0].mean != nil }), let m = points[i].mean {
                     Circle().fill(.white).frame(width: 11, height: 11).shadow(color: .white.opacity(0.8), radius: 6)
@@ -251,7 +251,7 @@ struct ChangesCard: View {
                         .scaledFont(14, .bold)
                         .foregroundStyle(c.favorable ? Theme.healthspan : Theme.attentionText)
                         .frame(width: 34, height: 34)
-                        .background((c.favorable ? Theme.purple : Theme.attention).opacity(c.favorable ? 0.18 : 0.16), in: Circle())
+                        .background((c.favorable ? Theme.accent : Theme.attention).opacity(c.favorable ? 0.18 : 0.16), in: Circle())
                     VStack(alignment: .leading, spacing: 2) {
                         Text(c.title).scaledFont(15, .bold).foregroundStyle(Theme.label)
                         Text(c.detail).scaledFont(13).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
@@ -293,12 +293,12 @@ struct EffectsCard: View {
                         // The estimate and its interval are in the detail line beside it.
                         ZStack(alignment: .leading) {
                             Rectangle().fill(Color.white.opacity(0.18)).frame(width: 1, height: 22).offset(x: w / 2)
-                            Capsule().fill(e.clear ? Theme.purpleLight : Theme.secondary.opacity(0.45))
+                            Capsule().fill(e.clear ? Theme.accentLight : Theme.secondary.opacity(0.45))
                                 .frame(width: max(share(e.high) - share(e.low), 2), height: 2)
                                 .offset(x: share(e.low))
-                            Circle().fill(e.clear ? Theme.purpleLight : Color(hex: 0x6E7385))
+                            Circle().fill(e.clear ? Theme.accentLight : Color(hex: 0x6E7385))
                                 .frame(width: 12, height: 12)
-                                .shadow(color: e.clear ? Theme.purple.opacity(0.9) : .clear, radius: 5)
+                                .shadow(color: e.clear ? Theme.accent.opacity(0.9) : .clear, radius: 5)
                                 .offset(x: share(e.estimate) - 6)
                         }
                         .frame(height: 22)

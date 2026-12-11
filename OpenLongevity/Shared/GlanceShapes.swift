@@ -35,10 +35,10 @@ struct WidgetArc: View {
                 ScaleArc(from: -3, to: 3, sweep: 180).path(in: rect)
                     .stroke(Theme.track, style: StrokeStyle(lineWidth: width, lineCap: .round))
                 ScaleArc(from: -2, to: 2, sweep: 180).path(in: rect)
-                    .stroke(Theme.purple.opacity(0.34), style: StrokeStyle(lineWidth: width))
+                    .stroke(Theme.accent.opacity(0.34), style: StrokeStyle(lineWidth: width))
                 ScaleArc(from: -1, to: 1, sweep: 180).path(in: rect)
-                    .stroke(Theme.purple, style: StrokeStyle(lineWidth: width))
-                    .shadow(color: Theme.purple.opacity(0.8), radius: 6)
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: width))
+                    .shadow(color: Theme.accent.opacity(0.8), radius: 6)
                 if let p = position {
                     let r = min(rect.width / 2, rect.height)
                     let a = ScaleArc.angle(p, sweep: 180) * .pi / 180
