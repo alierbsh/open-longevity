@@ -55,7 +55,7 @@ struct WidgetArc: View {
     }
 }
 
-/// Seven days of load as bars, today lighter.
+/// Seven days of load as bars in the charts' pale tone; today, still going, is the bright one.
 struct LoadBars: View {
     let days: [Double?]
 
@@ -65,7 +65,7 @@ struct LoadBars: View {
             HStack(alignment: .bottom, spacing: 4) {
                 ForEach(Array(days.enumerated()), id: \.offset) { i, v in
                     UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 1, bottomTrailingRadius: 1, topTrailingRadius: 3)
-                        .fill(i == days.count - 1 ? Theme.load.opacity(0.45) : Theme.load)
+                        .fill(i == days.count - 1 ? Theme.mark : Theme.mark.opacity(0.36))
                         .frame(height: max(g.size.height * 0.06, g.size.height * (v ?? 0) / top))
                 }
             }

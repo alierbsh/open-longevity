@@ -8,7 +8,9 @@ func watchLanguage(_ glance: Glance?) -> Language {
     return Bundle.main.preferredLocalizations.first?.hasPrefix("tr") == true ? .tr : .en
 }
 
-/// Four pages, one per question: Recovery, Sleep, Load, Healthspan. Words first, numbers next to them.
+/// Four pages, one per question: Recovery, Sleep, Load, Body Age. They look like the phone's app: a small line
+/// saying what the page is about, a serif sentence, light numerals, and colour only for a value against its range
+/// (the page's own tint follows it).
 struct WatchRootView: View {
     @EnvironmentObject var store: WatchStore
 
@@ -19,14 +21,14 @@ struct WatchRootView: View {
                 let now = LocalTime.seconds(context.date)
                 TabView {
                     RecoveryWatchPage(g: g, lang: lang, now: now)
-                        .containerBackground(Theme.accent.opacity(0.45).gradient, for: .tabView)
+                        .containerBackground(Theme.state(g.side ?? 0).opacity(0.30).gradient, for: .tabView)
                     SleepWatchPage(g: g, lang: lang)
-                        .containerBackground(Theme.sleep.opacity(0.40).gradient, for: .tabView)
+                        .containerBackground(Theme.state(g.mark(.sleep)?.side ?? 0).opacity(0.26).gradient, for: .tabView)
                     LoadWatchPage(g: g, lang: lang)
-                        .containerBackground(Theme.load.opacity(0.40).gradient, for: .tabView)
+                        .containerBackground(Theme.state(g.mark(.load)?.side ?? 0).opacity(0.26).gradient, for: .tabView)
                     if g.healthAge != nil {
                         HealthspanWatchPage(g: g, lang: lang)
-                            .containerBackground(Theme.healthspan.opacity(0.30).gradient, for: .tabView)
+                            .containerBackground(Theme.usual.opacity(0.26).gradient, for: .tabView)
                     }
                 }
                 .tabViewStyle(.verticalPage)
@@ -46,39 +48,40 @@ struct WatchRootView: View {
     }
 }
 
+/// The small line over a page: what it is about.
 struct WatchCaption: View {
     let text: String
-    let lang: Language
 
     var body: some View {
-        Text(text.uppercased(with: Locale(identifier: lang.rawValue)))
-            .font(.system(size: 12, weight: .bold))
+        Text(text)
+            .font(.system(size: 13))
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
+/// The last nights on the band of the usual range, and the sentence the phone's Today opens with.
 struct RecoveryWatchPage: View {
     let g: Glance
     let lang: Language
     let now: Int
 
     var body: some View {
-        VStack(spacing: 4) {
-            WatchCaption(text: lang == .tr ? "Toparlanma" : "Recovery", lang: lang)
-            Spacer(minLength: 0)
-            WidgetArc(position: g.recoveryPosition, width: 11, dot: 7.5)
-                .frame(width: 136, height: 72)
-            Text(g.word(lang))
-                .font(.system(size: 26, weight: .heavy))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.top, 6)
+        VStack(alignment: .leading, spacing: 2) {
+            WatchCaption(text: lang == .tr ? "Toparlanma" : "Recovery")
+            HorizonGlance(trail: Array((g.trail ?? []).suffix(10)), tint: Theme.state(g.side ?? 0))
+                .frame(maxWidth: .infinity, minHeight: 40, maxHeight: .infinity)
+                .padding(.horizontal, -8)
+            Text(g.headline(lang))
+                .font(.system(size: 19, design: .serif))
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .layoutPriority(1)
             if let updated = g.updatedText(now: now, lang) {
                 Text(updated).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -88,15 +91,22 @@ struct SleepWatchPage: View {
     let lang: Language
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            WatchCaption(text: lang == .tr ? "Uyku" : "Sleep", lang: lang)
+        let mark = g.mark(.sleep)
+        VStack(alignment: .leading, spacing: 3) {
+            WatchCaption(text: lang == .tr ? "Uyku" : "Sleep")
             Spacer(minLength: 0)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(g.sleepText ?? "–").font(.system(size: 44, weight: .heavy)).monospacedDigit()
-                Text(lang == .tr ? "sa" : "h").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Text(g.sleepText ?? "–").font(.system(size: 44, weight: .light)).monospacedDigit()
+                Text(lang == .tr ? "sa" : "h").font(.footnote).foregroundStyle(.secondary)
             }
             if let detail = g.sleepDetail(lang) {
                 Text(detail).font(.footnote).foregroundStyle(.secondary)
+            }
+            if mark?.dot != nil {
+                // Last night against the typical one.
+                MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, color: Theme.state(mark?.side), weight: 5)
+                    .frame(height: 14)
+                    .padding(.top, 2)
             }
             if let onset = g.sleepOnset, let wake = g.sleepWake {
                 Text("\(Format.clock(onset)) – \(Format.clock(wake))").font(.footnote).monospacedDigit().foregroundStyle(.secondary)
@@ -113,10 +123,10 @@ struct LoadWatchPage: View {
     let lang: Language
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            WatchCaption(text: lang == .tr ? "7 günlük yük" : "7-day load", lang: lang)
+        VStack(alignment: .leading, spacing: 3) {
+            WatchCaption(text: lang == .tr ? "7 günlük yük" : "7-day load")
             Spacer(minLength: 0)
-            Text(g.loadText(lang) ?? "–").font(.system(size: 44, weight: .heavy)).monospacedDigit()
+            Text(g.loadText(lang) ?? "–").font(.system(size: 44, weight: .light)).monospacedDigit()
             if let detail = g.loadDetail(lang) {
                 Text(detail).font(.footnote).foregroundStyle(.secondary)
             }
@@ -135,17 +145,16 @@ struct HealthspanWatchPage: View {
     let lang: Language
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            WatchCaption(text: lang == .tr ? "Uzun vade" : "Healthspan", lang: lang)
+        VStack(alignment: .leading, spacing: 3) {
+            WatchCaption(text: HealthspanPage.bodyAge)
             Spacer(minLength: 0)
             if let h = g.healthAgeText(lang) {
-                Text(h.value).font(.system(size: 44, weight: .heavy)).monospacedDigit()
-                Text(h.label).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Text(h.value).font(.system(size: 44, weight: .light)).monospacedDigit()
                 if let range = h.range {
                     Text(range).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                 }
-                if let age = g.age {
-                    Text(lang == .tr ? "takvim yaşı \(age)" : "calendar age \(age)").font(.footnote).foregroundStyle(.secondary)
+                if let stand = g.healthAgeStand(lang) {
+                    Text(stand).font(.system(size: 15, design: .serif)).lineLimit(2).minimumScaleFactor(0.8).padding(.top, 2)
                 }
             }
             Spacer(minLength: 0)

@@ -196,11 +196,13 @@ struct GlowCard<Content: View>: View {
 }
 
 extension Onboarding.Part {
+    /// These pages are still in the earlier look, where each part had a colour of its own; the app itself now draws
+    /// its charts in one pale tone.
     var color: Color {
         switch self {
         case .recovery: return Theme.accent
-        case .sleep: return Theme.sleep
-        case .load: return Theme.load
+        case .sleep: return Color(hex: 0x16AFC5)
+        case .load: return Color(hex: 0x3D7BFF)
         case .healthspan: return Theme.healthspan
         }
     }
@@ -483,10 +485,10 @@ struct StagesPicture: View {
 
     static func color(_ s: String) -> Color {
         switch s {
-        case "deep": return Theme.sleep
+        case "deep": return Onboarding.Part.sleep.color
         case "rem": return Color(hex: 0x7FD0DC)
         case "awake": return Color(hex: 0x5B6070)
-        default: return Theme.sleep.opacity(0.6)
+        default: return Onboarding.Part.sleep.color.opacity(0.6)
         }
     }
 
@@ -501,7 +503,7 @@ struct ExampleBars: View {
             HStack(alignment: .bottom, spacing: 5) {
                 ForEach(values.indices, id: \.self) { i in
                     UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 1, bottomTrailingRadius: 1, topTrailingRadius: 4)
-                        .fill(i == values.count - 1 ? Theme.load.opacity(0.45) : Theme.load)
+                        .fill(i == values.count - 1 ? Onboarding.Part.load.color.opacity(0.45) : Onboarding.Part.load.color)
                         .frame(height: g.size.height * max(0.04, values[i] / 75))
                 }
             }
