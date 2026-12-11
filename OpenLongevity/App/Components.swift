@@ -178,6 +178,7 @@ struct Screen<Content: View>: View {
     let content: Content
     @State private var settings = false
     @State private var path = NavigationPath()
+    @State private var position = ScrollPosition(edge: .top)
     @Namespace private var zoom
 
     init(_ title: String, subtitle: String? = nil, days: Bool = false, @ViewBuilder _ content: () -> Content) {
@@ -198,6 +199,7 @@ struct Screen<Content: View>: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
             }
+            .scrollPosition($position)
             .background(ScreenBackground())
             // Hidden here, but the back button of pushed pages reads it.
             .navigationTitle(title)
@@ -212,8 +214,12 @@ struct Screen<Content: View>: View {
             .navigationDestination(for: PlainDetail.self) { DetailView(kind: $0.kind) }
         }
         .task {
-            // The README's pictures: a page over Today.
+            // The README's pictures: a page over Today, or a tab's lower cards.
             if days, let kind = ScreenshotMode.detail, path.isEmpty { path.append(PlainDetail(kind: kind)) }
+            if ScreenshotMode.detail == nil, let y = ScreenshotMode.scroll {
+                try? await Task.sleep(for: .seconds(1.5))
+                position.scrollTo(y: y)
+            }
         }
     }
 
