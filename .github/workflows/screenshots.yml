@@ -34,7 +34,8 @@ jobs:
           xcodebuild -version
       # Scene.metal needs the Metal compiler, which Xcode 26 downloads as a component of its own.
       - name: Metal toolchain
-        run: xcodebuild -downloadComponent MetalToolchain || echo "not downloaded: building with what the image has"
+        run: |
+          xcodebuild -downloadComponent MetalToolchain || echo "not downloaded, building with what the image has"
       - name: XcodeGen
         run: brew install xcodegen
       - name: Generate the project
