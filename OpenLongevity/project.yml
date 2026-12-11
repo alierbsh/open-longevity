@@ -34,6 +34,9 @@ targets:
         com.apple.developer.healthkit.access: []
         com.apple.developer.healthkit.background-delivery: true
         com.apple.security.application-groups: [group.io.github.alierbsh.openlongevity]
+        # Every file the app makes without a class of its own (the app switcher's pictures of its screens among them)
+        # is unreadable while the phone is locked, like the ledger. The widgets' summary keeps its own class.
+        com.apple.developer.default-data-protection: NSFileProtectionComplete
     info:
       path: App/Info.plist
       properties:

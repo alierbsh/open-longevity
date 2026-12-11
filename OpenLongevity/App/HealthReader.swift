@@ -89,7 +89,8 @@ final class HealthReader: @unchecked Sendable {
         var seen = Set<String>()
         r.workouts = r.workouts.sorted { $0.start < $1.start }.filter { seen.insert("\($0.start)-\($0.end)-\($0.activity)").inserted }
         let seconds = (clock.now - began).components.seconds
-        log.notice("read \(days.count) days in \(seconds) s: \(r.heartRate.count) heart rate, \(r.hrv.count) HRV, \(r.workouts.count) workouts")
+        // How much there was says something about the person: private in the system log (shown while debugging).
+        log.notice("read \(days.count) days in \(seconds) s: \(r.heartRate.count, privacy: .private) heart rate, \(r.hrv.count, privacy: .private) HRV, \(r.workouts.count, privacy: .private) workouts")
         // Any app the person allows can write to Health: what cannot be a measurement stops here.
         return r.sanitized()
     }
@@ -164,7 +165,7 @@ final class HealthReader: @unchecked Sendable {
         r.hrv = try await hrv
         let took = clock.now - began
         let seconds = Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18
-        log.notice("days \(days.lowerBound)-\(days.upperBound): \(r.heartRate.count) heart rate, \(r.hrv.count) HRV in \(seconds, format: .fixed(precision: 1)) s")
+        log.notice("days \(days.lowerBound)-\(days.upperBound): \(r.heartRate.count, privacy: .private) heart rate, \(r.hrv.count, privacy: .private) HRV in \(seconds, format: .fixed(precision: 1)) s")
         return r
     }
 
