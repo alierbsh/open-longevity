@@ -87,7 +87,9 @@ struct TodayHero: View {
                      motion: motion) { lens, radius in
             let lx = Double(lens.x), ly = Double(lens.y), width = Double(size.width)
             if let trail, let night {
+                // The band's name, out of the way while the lens and its label are over it.
                 Text(trail.bandLabel).font(.system(size: 12)).foregroundStyle(Theme.label.opacity(0.62)).fixedSize()
+                    .opacity(min(max((lx - 170) / 45, 0), 1))
                     .offset(x: 20, y: geo.centre - geo.half - 24)
                     .allowsHitTesting(false)
                 // A touch on the trail brings the lens to that night.
