@@ -25,6 +25,7 @@ struct OpenLongevityApp: App {
                     guard now == .active else { return }
                     // The Steps widget reads Health itself; the app being open is a good moment for it.
                     WidgetCenter.shared.reloadTimelines(ofKind: "OpenLongevity.steps")
+                    WidgetCenter.shared.reloadTimelines(ofKind: "OpenLongevity.stepsSleep")
                     Task { await model.refresh() }
                 }
         }

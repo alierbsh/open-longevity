@@ -23,11 +23,14 @@ final class BackgroundUpdates: @unchecked Sendable {
     func start(onWake: @escaping @Sendable () async -> Void) {
         guard !started, HKHealthStore.isHealthDataAvailable() else { return }
         started = true
-        // New steps only refresh the Steps widget (it reads Health itself); no update of the app's numbers.
+        // New steps only refresh the widgets that show steps (they read Health themselves); no update of the app's numbers.
         let steps = HKQuantityType(.stepCount)
         store.enableBackgroundDelivery(for: steps, frequency: .hourly) { _, _ in }
         store.execute(HKObserverQuery(sampleType: steps, predicate: nil) { _, done, error in
-            if error == nil { WidgetCenter.shared.reloadTimelines(ofKind: "OpenLongevity.steps") }
+            if error == nil {
+                WidgetCenter.shared.reloadTimelines(ofKind: "OpenLongevity.steps")
+                WidgetCenter.shared.reloadTimelines(ofKind: "OpenLongevity.stepsSleep")
+            }
             done()
         })
         for (type, frequency) in Self.watched {

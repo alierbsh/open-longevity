@@ -54,6 +54,10 @@ struct WidgetGallery: View {
                 pair(home(.systemSmall) { HealthspanWidgetView(entry: entry) }, home(.systemSmall) { StepsWidgetView(entry: steps) })
                 home(.systemMedium) { HealthspanWidgetView(entry: entry) }
                 home(.systemMedium) { StepsWidgetView(entry: steps) }
+                pair(home(.systemSmall) { StepsSleepWidgetView(entry: both(entry, steps)) },
+                     lock(.accessoryRectangular) { StepsSleepWidgetView(entry: both(entry, steps)) }
+                         .foregroundStyle(.white).frame(width: Self.small.width, height: Self.small.height))
+                home(.systemMedium) { StepsSleepWidgetView(entry: both(entry, steps)) }
             }
             title(tr ? "Kilit ekranı" : "Lock screen")
             lockScreen(entry, steps)
@@ -153,6 +157,11 @@ struct WidgetGallery: View {
             LinearGradient(colors: [Color(hex: 0x24313B), Color(hex: 0x101820)], startPoint: .top, endPoint: .bottom),
             in: RoundedRectangle(cornerRadius: 28, style: .continuous)
         )
+    }
+
+    /// The Steps and sleep widget's entry: the sample steps with the sample person's glance.
+    func both(_ entry: GlanceEntry, _ steps: StepsEntry) -> StepsSleepEntry {
+        StepsSleepEntry(date: steps.date, steps: steps.steps, glance: entry.glance, lang: steps.lang)
     }
 
     /// A sample person's steps: four weeks of ordinary days, and today up to now.

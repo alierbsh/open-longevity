@@ -8,6 +8,7 @@ struct OpenLongevityWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         StepsWidget()
+        StepsSleepWidget()
         SleepWidget()
         LoadWidget()
         HealthspanWidget()

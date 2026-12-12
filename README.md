@@ -80,7 +80,7 @@ Tap a row and it grows into its page. Every chart can be read by touch: hold it 
   <img src="docs/images/widgets.png" alt="Widgets on the Home Screen and the Lock Screen: Today, Horizon in three sizes, HRV and Sleep HR, the night's measures, Sleep, Load and Body Age" width="100%">
 </p>
 
-- **Widgets**, twelve of them in the app's look: **Today** (the day in a sentence, with sleep and load), **Horizon** (your last nights on the band; the large size adds the six rows), **The night's measures** and **Sleep and load** as rows, one for each overnight measure (**HRV**, **Sleep HR**, **Respiration**, **Wrist temperature**), **Sleep**, **Load**, **Body Age** (the medium size draws your years as rings) and **Steps** (today's count against your usual count by this time of day, kept current through the day). All but the two row widgets also come in Lock Screen sizes.
+- **Widgets**, thirteen of them in the app's look: **Today** (the day in a sentence, with sleep and load), **Horizon** (your last nights on the band; the large size adds the six rows), **The night's measures** and **Sleep and load** as rows, one for each overnight measure (**HRV**, **Sleep HR**, **Respiration**, **Wrist temperature**), **Sleep**, **Load**, **Body Age** (the medium size draws your years as rings), **Steps** (today's count against your usual count by this time of day, kept current through the day) and **Steps and sleep** together in one. All but the two row widgets also come in Lock Screen sizes.
 - **Apple Watch**: an app with four pages, and complications and Smart Stack widgets for Recovery, the horizon, Sleep, Load, Body Age and each overnight measure. The watch shows what the phone sends; it computes nothing of its own.
 
 ## Private by design
@@ -89,7 +89,7 @@ Tap a row and it grows into its page. Every chart can be read by touch: hold it 
 - The day ledger it keeps is stored on the phone with complete file protection, like Health itself: unreadable while the phone is locked. So is every other file the app makes, the app switcher's pictures of its screens among them.
 - Its files stay out of iCloud and computer backups; after a restore it reads Health again.
 - There is **no network code** in the app: no account, no analytics, no server.
-- The widgets show a small summary the app writes after each update. It holds the overnight measures as places on a line and words. Their numbers go into it only if you turn on **Numbers on widgets** in Settings (off to begin with), because a widget on the Lock Screen can be read without unlocking the phone. Only the Steps widget reads Health itself, on the phone, and only while the phone is unlocked. On the Lock Screen their values are marked private.
+- The widgets show a small summary the app writes after each update. It holds the overnight measures as places on a line and words. Their numbers go into it only if you turn on **Numbers on widgets** in Settings (off to begin with), because a widget on the Lock Screen can be read without unlocking the phone. Only the two widgets that show steps read Health themselves, on the phone, and only while the phone is unlocked. On the Lock Screen their values are marked private.
 - What other apps write to Health is checked where it comes in: values that cannot be a measurement (not finite, outside wide physiological bounds, spans that run backwards or for days) are dropped before they reach a baseline, the saved ledger or a screen.
 
 Found a way around any of this? [SECURITY.md](SECURITY.md) says how to report it privately.
