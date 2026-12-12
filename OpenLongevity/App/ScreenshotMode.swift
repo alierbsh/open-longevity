@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The README's pictures, taken on a simulator (the Screenshots workflow): `-OLScreen today` opens the app on sample
 /// data, without the first-run pages, on that screen: today, recovery, sleep, load, daytime, vitals, trends,
-/// healthspan, calm (Today in the calm view), or widgets (every widget drawn on one page). Only the launch argument
+/// healthspan, calm (Today in the calm view), settings, or widgets (every widget drawn on one page). Only the launch argument
 /// turns it on; nothing is saved. Debug builds only: the workflow builds one, and a release build (the phone's, the
 /// App Store's) has no way into it.
 enum ScreenshotMode {

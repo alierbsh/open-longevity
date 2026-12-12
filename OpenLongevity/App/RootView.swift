@@ -6,8 +6,14 @@ struct RootView: View {
 
     var body: some View {
         #if DEBUG
-        // The widgets' pictures (the Screenshots workflow): the page that draws them all.
-        if ScreenshotMode.screen == "widgets" { WidgetGallery() } else { tabs }
+        // The Screenshots workflow's own pages: every widget drawn on one, and Settings without its sheet.
+        if ScreenshotMode.screen == "widgets" {
+            WidgetGallery()
+        } else if ScreenshotMode.screen == "settings" {
+            SettingsView().preferredColorScheme(.dark)
+        } else {
+            tabs
+        }
         #else
         tabs
         #endif
