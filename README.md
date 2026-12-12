@@ -14,7 +14,7 @@
 Open Longevity reads what your Apple Watch already writes to Apple Health and turns it into four readings, **Recovery, Sleep, Load and Healthspan**, each measured against **your own recent nights and days** rather than a population average. Everything is worked out on your iPhone. There is no account and no server, and nothing leaves the phone except a summary for your own Apple Watch.
 
 <p align="center">
-  <img src="docs/images/screens.png" alt="Today, Recovery, Sleep and Trends on an iPhone, with sample data" width="100%">
+  <img src="docs/images/screens.png" alt="Today, Trends, Healthspan and Recovery on an iPhone, with sample data" width="100%">
 </p>
 
 <p align="center"><sub>All pictures show the app's built-in sample data: 200 days of a synthetic person, never anyone's Health data.</sub></p>
@@ -22,6 +22,8 @@ Open Longevity reads what your Apple Watch already writes to Apple Health and tu
 ## Read against yourself
 
 Every reading is a word before it is a number. The words come from where tonight sits in **your** usual range: the band is your own last 28 nights, the dot is tonight. There is no score out of 100, no percentage and no age table.
+
+Today opens on that band as a strip of light with your last 14 nights drawn across it. A glass rests on last night; drag it back along the line and the sentence, the rows under it and the colour of the light follow to that night. Colour only ever says where a value sits against its own range: green inside it, warm over it, cool under it, each with its own mark (a dot, a triangle up, a triangle down) and a word.
 
 <p align="center">
   <img src="docs/images/ranges.svg" alt="Thirty nights of sleeping heart rate over the person's usual range, tonight inside it" width="100%">
@@ -37,9 +39,9 @@ Every reading is a word before it is a number. The words come from where tonight
 | **Healthspan** | **Body Age**: your age moved by the years your habits are worth, from steps, activity, strength, sleep length and regularity, resting heart rate and VO₂ max, with its range and the changes worth the most years | Published dose–response curves and someone meeting the guidelines |
 | **Trends** | Each metric over 30 days to a year, what changed in the last four weeks, and what is seen together with your habits | Your own history; associations, never causes |
 
-## Behind every card
+## Behind every row
 
-Tap a card and it grows into its page. Every chart can be read by touch: hold it and slide, and the value under your finger appears above it, with a light tick at each point.
+Tap a row and it grows into its page. Every chart can be read by touch: hold it and slide, and the value under your finger appears above it, with a light tick at each point.
 
 <p align="center">
   <img src="docs/images/details.png" alt="The Recovery, Sleep and Load pages" width="100%">
@@ -48,20 +50,22 @@ Tap a card and it grows into its page. Every chart can be read by touch: hold it
 - **Recovery**: each input over 14 nights against tonight's range, heart rate through the night over the deep-sleep stretches, the evening before sleep against your usual evening, and the last 30 mornings.
 - **Sleep**: a four-lane hypnogram, the share of each stage, the last 14 nights as floating bars with tonight's bedtime window, and a 24-hour dial with one ring per night, oldest inside.
 - **Load**: the week day by day, today as it built up since midnight against today's range, each workout with its minutes in the watch's heart-rate zones, and eight weeks against your usual week.
-- **Earlier days**: the day pill at the top opens yesterday and every day before it, with the same pages.
+- **Earlier days**: on Today, drag the glass back through the last 14 nights; on a page, the arrows at the top step to any earlier day.
 
-**Healthspan** opens on **Body Age**, drawn as arcs of years: an arc for every year you have lived, your own age dashed, Body Age the bright one with its range as a band, inside the dashed arc when your habits are in your favor and outside it when they are against you. The arcs grow out of the centre and light keeps moving through the years; with Reduce Motion they stay still.
+**Healthspan** opens on **Body Age**, drawn as arcs of years: an arc for every year you have lived, your own age dashed, Body Age the bright one with its range as a band, inside the dashed arc when your habits are in your favor and outside it when they are against you. A glass sits on Body Age and magnifies the years around it; touch a contribution and the picture shows where you would stand without it. The arcs grow out of the centre; with Reduce Motion they stay still.
 
 <p align="center">
-  <img src="docs/images/opening.gif" alt="Today opening: the arc draws in and the night's dot slides to its place" width="320">
+  <img src="docs/images/opening.gif" alt="Today: the last nights draw in across the band with the glass riding them; then the glass goes back through the nights, and the light, the sentence and the rows follow it" width="320">
   &nbsp;&nbsp;
-  <img src="docs/images/bodyage.gif" alt="Body Age drawing in: an arc a year grows out of the centre, then the bright band and its dot, and light moves outward through the years" width="320">
+  <img src="docs/images/bodyage.gif" alt="Body Age: an arc a year grows out of the centre, the bright arc of Body Age under its glass" width="320">
 </p>
+
+<p align="center"><sub>Recorded from the app on its sample data. For the recording the app moves the glass itself.</sub></p>
 
 ## Made to be read by everyone
 
 <p align="center">
-  <img src="docs/images/more.png" alt="The calm view, Healthspan with Body Age, the night vitals and Today in Turkish" width="100%">
+  <img src="docs/images/more.png" alt="The calm view, the night vitals, Daytime and Today in Turkish" width="100%">
 </p>
 
 - **VoiceOver** says what every chart shows and reads it in a sentence; series charts play as **Audio Graphs**.
@@ -72,8 +76,12 @@ Tap a card and it grows into its page. Every chart can be read by touch: hold it
 
 ## Home Screen, Lock Screen and Apple Watch
 
-- **Widgets**: Today (Recovery, with Sleep and Load at medium size), **Steps** (today's count against your usual count by this time of day, kept current through the day), Sleep, Load and Healthspan, each also on the Lock Screen.
-- **Apple Watch**: an app with four pages and complications for Recovery, Sleep and Load. The watch shows what the phone sends; it computes nothing of its own.
+<p align="center">
+  <img src="docs/images/widgets.png" alt="Widgets on the Home Screen and the Lock Screen: Today, Horizon in three sizes, HRV and Sleep HR, the night's measures, Sleep, Load and Body Age" width="100%">
+</p>
+
+- **Widgets**, twelve of them in the app's look: **Today** (the day in a sentence, with sleep and load), **Horizon** (your last nights on the band; the large size adds the six rows), **The night's measures** and **Sleep and load** as rows, one for each overnight measure (**HRV**, **Sleep HR**, **Respiration**, **Wrist temperature**), **Sleep**, **Load**, **Body Age** (the medium size draws your years as rings) and **Steps** (today's count against your usual count by this time of day, kept current through the day). All but the two row widgets also come in Lock Screen sizes.
+- **Apple Watch**: an app with four pages, and complications and Smart Stack widgets for Recovery, the horizon, Sleep, Load, Body Age and each overnight measure. The watch shows what the phone sends; it computes nothing of its own.
 
 ## Private by design
 
@@ -81,7 +89,7 @@ Tap a card and it grows into its page. Every chart can be read by touch: hold it
 - The day ledger it keeps is stored on the phone with complete file protection, like Health itself: unreadable while the phone is locked. So is every other file the app makes, the app switcher's pictures of its screens among them.
 - Its files stay out of iCloud and computer backups; after a restore it reads Health again.
 - There is **no network code** in the app: no account, no analytics, no server.
-- The widgets show a small summary the app writes after each update; only the Steps widget reads Health itself, on the phone, and only while the phone is unlocked. On the Lock Screen their values are marked private.
+- The widgets show a small summary the app writes after each update. It holds the overnight measures only as places on a line and words, never as numbers. Only the Steps widget reads Health itself, on the phone, and only while the phone is unlocked. On the Lock Screen their values are marked private.
 - What other apps write to Health is checked where it comes in: values that cannot be a measurement (not finite, outside wide physiological bounds, spans that run backwards or for days) are dropped before they reach a baseline, the saved ledger or a screen.
 
 Found a way around any of this? [SECURITY.md](SECURITY.md) says how to report it privately.
