@@ -289,8 +289,10 @@ struct MeasureWidgetView: View {
             .privacySensitive()
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
+                // With a number the line is long in Turkish ("Bilek sıcaklığı · −0,1 °C"): it shrinks before it cuts.
                 Text(mark?.number.map { "\(name) · \($0)" } ?? name)
-                    .font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                    .font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.75)
                 Text(sentence).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
                 MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, weight: 4).frame(height: 12)
             }

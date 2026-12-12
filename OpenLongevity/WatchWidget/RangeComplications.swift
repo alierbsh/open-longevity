@@ -122,7 +122,8 @@ struct MeasureComplicationView: View {
             VStack(alignment: .leading, spacing: 2) {
                 // With numbers on (the person's choice on the phone) the name's line carries the number.
                 Text(mark?.number.map { "\(name) · \($0)" } ?? name)
-                    .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                    .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.75)
                 Text(word).font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
                 MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, weight: 4).frame(height: 12)
             }
