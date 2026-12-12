@@ -12,7 +12,14 @@ struct SettingsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(t.subtitle).scaledFont(13, .semibold).foregroundStyle(Theme.secondary).padding(.horizontal, 4)
+                    // The title in the serif, as on every other page; the bar keeps only Done.
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(t.title).scaledFont(34, design: .serif).foregroundStyle(Theme.label)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(t.subtitle).scaledFont(13).foregroundStyle(Theme.secondary)
+                    }
+                    .padding(.horizontal, 4)
+                    .padding(.top, 4)
                     DesignCard {
                         HStack(spacing: 10) {
                             Image(systemName: "lock.iphone").scaledFont(22).foregroundStyle(Theme.accentLight)
@@ -113,7 +120,8 @@ struct SettingsView: View {
             }
             .background(ScreenBackground())
             .navigationTitle(t.title)
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(removing: .title)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(model.tr ? "Bitti" : "Done") { dismiss() }

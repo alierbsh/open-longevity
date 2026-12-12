@@ -77,7 +77,7 @@ Tap a row and it grows into its page. Every chart can be read by touch: hold it 
 ## Home Screen, Lock Screen and Apple Watch
 
 <p align="center">
-  <img src="docs/images/widgets.png" alt="Widgets on the Home Screen and the Lock Screen: Today, Horizon in three sizes, HRV and Sleep HR, the night's measures, Sleep, Load and Body Age" width="100%">
+  <img src="docs/images/widgets.png" alt="Widgets on the Home Screen and the Lock Screen: Today, Horizon in three sizes, HRV and Sleep HR, the night's measures, Sleep, Load, Body Age, Steps and sleep, and Steps" width="100%">
 </p>
 
 - **Widgets**, thirteen of them in the app's look: **Today** (the day in a sentence, with sleep and load), **Horizon** (your last nights on the band; the large size adds the six rows), **The night's measures** and **Sleep and load** as rows, one for each overnight measure (**HRV**, **Sleep HR**, **Respiration**, **Wrist temperature**), **Sleep**, **Load**, **Body Age** (the medium size draws your years as rings), **Steps** (today's count against your usual count by this time of day, kept current through the day) and **Steps and sleep** together in one. All but the two row widgets also come in Lock Screen sizes.
