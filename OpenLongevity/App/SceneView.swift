@@ -61,8 +61,9 @@ enum SceneGeometry {
         let x1 = max(w - 96, 60), x0 = n > 1 ? 28.0 : x1
         let centre = (h * 0.40).rounded(), half = min(max(h * 0.072, 34), 44).rounded()
         let xs = (0..<n).map { n > 1 ? x0 + (x1 - x0) * Double($0) / Double(n - 1) : x1 }
-        // The spreads beyond the edge there is room for; the lens reaches 44 points round its night.
-        let room = min(max((centre - half - top - 40) / half, 0.4), 1.2)
+        // The spreads beyond the edge there is room for: the lens reaches 44 points round its night, and a little
+        // air stays between it and the title row.
+        let room = min(max((centre - half - top - 48) / half, 0.4), 1.2)
         func reach(_ p: Double) -> Double {
             let far = abs(p) - 1
             return far <= 0 ? p : (p < 0 ? -1 : 1) * (1 + room * (1 - exp(-far / room)))

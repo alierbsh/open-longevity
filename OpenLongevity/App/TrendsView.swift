@@ -85,7 +85,9 @@ struct TrendHero: View {
                 .position(x: size.width / 2, y: 70 + max(geo.bottom - 40, 60) / 2)
                 .onTapGesture(coordinateSpace: .named("trend")) { p in rest = min(max(Double(p.x), 14), geo.right) }
                 .accessibilityHidden(true)
-            LensLabel(text: when, lens: lens, radius: radius, width: width, under: motion.turn(LensLabel.crowded(ly, top: sceneTop)))
+            // This page's title row is empty over most of the scene: the label may come up beside the settings button.
+            LensLabel(text: when, lens: lens, radius: radius, width: width,
+                      under: motion.turn(LensLabel.crowded(ly, top: sceneTop - 10)))
             Circle().fill(Color.white.opacity(0.001))
                 .frame(width: 96, height: 96)
                 .contentShape(Circle())
