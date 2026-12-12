@@ -44,6 +44,13 @@ public struct Board: Sendable, Codable {
         trail = nights
     }
 
+    /// What the widgets and the watch read. With `numbers` (the person's choice in Settings) each row also carries
+    /// its value as Today writes it; without, its place and its side only.
+    public func glance(numbers: Bool) -> Glance {
+        guard numbers, let rows = trail?.nights.last?.measures else { return glance }
+        return glance.numbered(rows)
+    }
+
     public init(_ ledger: Ledger, profile: Profile, day: Int, updatedAt: Int?, stages: [Nights.Span]? = nil,
                 night: Nights.Curve? = nil, shifts: Int = Effects.shifts, _ lang: Language) {
         self.init(Pipeline(ledger, age: profile.age, female: profile.female), workouts: ledger.workouts, firstDay: ledger.firstDay,

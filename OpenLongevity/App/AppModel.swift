@@ -33,6 +33,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var dayPage: DayPage?
     /// Sakin görünüm: words in front on Today, the numbers on the pages behind the cards.
     @Published var calm: Bool { didSet { UserDefaults.standard.set(calm, forKey: "calm") } }
+    /// Numbers on widgets: whether widgets and the watch also show the night's measures as numbers. What they read
+    /// can be read while the phone is locked, so the person decides; off to begin with.
+    @Published var widgetNumbers: Bool {
+        didSet {
+            UserDefaults.standard.set(widgetNumbers, forKey: "widgetNumbers")
+            publishGlance()
+        }
+    }
     /// What earlier days are built from: the last update's pipeline (and the sample person's samples).
     private var history: History?
     private var demoRaw: RawData?
@@ -55,6 +63,15 @@ final class AppModel: ObservableObject {
         profile = Profile(age: 30, female: false)
         onboarded = UserDefaults.standard.bool(forKey: "onboarded") || saved == .health || ScreenshotMode.on
         calm = ScreenshotMode.on ? ScreenshotMode.screen == "calm" : UserDefaults.standard.bool(forKey: "calm")
+        widgetNumbers = ScreenshotMode.on ? ScreenshotMode.numbers : UserDefaults.standard.bool(forKey: "widgetNumbers")
+    }
+
+    /// Writes what the widgets and the watch read, with the measures' numbers if the person asked for them.
+    private func publishGlance() {
+        guard let board, let url = AppGroup.glanceURL else { return }
+        try? GlanceFile.write(board.glance(numbers: widgetNumbers), to: url)
+        WidgetCenter.shared.reloadAllTimelines()
+        WatchLink.shared.sendLatest()
     }
 
     // MARK: earlier days
@@ -312,11 +329,7 @@ final class AppModel: ObservableObject {
                 try? data.write(to: Self.boardURL, options: [.atomic, .completeFileProtection])
                 Self.boardURL.excludeFromBackup()
             }
-            if let url = AppGroup.glanceURL {
-                try? GlanceFile.write(board.glance, to: url)
-                WidgetCenter.shared.reloadAllTimelines()
-                WatchLink.shared.sendLatest()
-            }
+            publishGlance()
             lastSync = now
             status = .idle
         } catch {

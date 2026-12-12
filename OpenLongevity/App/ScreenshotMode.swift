@@ -14,6 +14,8 @@ enum ScreenshotMode {
     static var on: Bool { screen != nil }
     /// `-OLScroll 700`: how far down the page to start, in points.
     static let scroll: Double? = on ? UserDefaults.standard.object(forKey: "OLScroll").flatMap { Double("\($0)") } : nil
+    /// `-OLNumbers 1`: the widgets with the measures' numbers on, as the switch in Settings sets them.
+    static let numbers = on && UserDefaults.standard.bool(forKey: "OLNumbers")
     /// `-OLDemo 1`, for the workflow's film: a scene plays its opening again and, on Today, the lens goes back through
     /// the nights and returns as it does under a finger. A simulator draws a scene's first moments in fits and starts,
     /// so a film of the launch alone misses the opening.

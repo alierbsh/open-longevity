@@ -21,7 +21,7 @@ struct WidgetGallery: View {
         // The page hangs from the top of the screen and runs off its bottom; `-OLScroll` lifts it.
         Color.black.ignoresSafeArea()
             .overlay(alignment: .top) {
-                if let glance = model.board?.glance {
+                if let glance = model.board?.glance(numbers: model.widgetNumbers) {
                     let now = Date()
                     page(GlanceEntry(date: now, glance: glance), Self.steps(now: now, lang: model.lang))
                         .fixedSize(horizontal: false, vertical: true)

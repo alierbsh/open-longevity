@@ -112,15 +112,17 @@ struct MeasureComplicationView: View {
     @ViewBuilder var content: some View {
         switch family {
         case .accessoryInline:
-            Text("\(Image(systemName: icon)) \(word)").privacySensitive()
+            Text("\(Image(systemName: icon)) \(mark?.number.map { $0 + " · " } ?? "")\(word)").privacySensitive()
         case .accessoryCorner:
             Image(systemName: icon)
                 .font(.system(size: 18, weight: .semibold))
                 .widgetAccentable()
-                .widgetLabel { Text(word).privacySensitive() }
+                .widgetLabel { Text(mark?.number ?? word).privacySensitive() }
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+                // With numbers on (the person's choice on the phone) the name's line carries the number.
+                Text(mark?.number.map { "\(name) · \($0)" } ?? name)
+                    .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                 Text(word).font(.system(size: 17, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
                 MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, weight: 4).frame(height: 12)
             }
@@ -130,7 +132,12 @@ struct MeasureComplicationView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 RangeRing(from: mark?.from, to: mark?.to, dot: mark?.dot).padding(4)
-                Image(systemName: icon).font(.system(size: 13, weight: .bold))
+                if let value = mark?.value {
+                    Text(value).font(.system(size: 13, weight: .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                        .padding(.horizontal, 10)
+                } else {
+                    Image(systemName: icon).font(.system(size: 13, weight: .bold))
+                }
             }
             .privacySensitive()
         }

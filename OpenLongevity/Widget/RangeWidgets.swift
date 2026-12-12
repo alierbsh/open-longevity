@@ -5,8 +5,9 @@ import Sync
 import WidgetKit
 
 /// The widgets of the new look: the last nights on the band of the usual range, and each measure as a place on
-/// its own line with a word. They show the glance the app wrote; it carries places and words, not measurements,
-/// because it can be read while the phone is locked.
+/// its own line with a word. They show the glance the app wrote. It can be read while the phone is locked, so it
+/// carries places and words, and the measurements themselves only when the person turned numbers on in Settings;
+/// a row then shows its number too.
 
 struct RangeWidgets: WidgetBundle {
     var body: some Widget {
@@ -91,7 +92,8 @@ struct WristTempWidget: Widget {
 
 // MARK: - Pieces
 
-/// A measure as a row: its name, its word beside its mark, its line. Compact: all on one line.
+/// A measure as a row: its name, its word beside its mark, its line. Compact: all on one line. Its number too, when
+/// the glance carries numbers (the person's choice in Settings).
 struct MarkRow: View {
     let mark: Glance.Mark
     let lang: Language
@@ -103,14 +105,23 @@ struct MarkRow: View {
             HStack(spacing: 8) {
                 Text(Trail.name(mark.kind, lang)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.label)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                    .frame(width: 92, alignment: .leading)
+                    .frame(width: mark.number == nil ? 92 : 84, alignment: .leading)
                 MarkLine(from: mark.from, to: mark.to, dot: mark.dot, color: color, weight: 4).frame(height: 12)
+                if let number = mark.number {
+                    Text(number).font(.system(size: 12, weight: .light)).monospacedDigit().foregroundStyle(Theme.label)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(width: 56, alignment: .trailing)
+                }
                 StateMark(side: mark.side).fill(color).frame(width: 8, height: 8)
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
                     Text(Trail.name(mark.kind, lang)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.label).lineLimit(1)
+                    if let number = mark.number {
+                        Text(number).font(.system(size: 13, weight: .light)).monospacedDigit().foregroundStyle(Theme.label)
+                            .lineLimit(1).padding(.leading, 3)
+                    }
                     Spacer(minLength: 4)
                     StateMark(side: mark.side).fill(color).frame(width: 7, height: 7)
                     Text(Trail.word(mark.kind, side: mark.side, lang)).font(.system(size: 12)).foregroundStyle(color)
@@ -266,17 +277,20 @@ struct MeasureWidgetView: View {
         let color = Theme.state(mark?.side)
         switch family {
         case .accessoryInline:
-            Text("\(name): \(word)").privacySensitive()
+            Text(mark?.number.map { "\(name) \($0) · \(word)" } ?? "\(name): \(word)").privacySensitive()
         case .accessoryCircular:
             ZStack {
                 AccessoryWidgetBackground()
                 RangeRing(from: mark?.from, to: mark?.to, dot: mark?.dot).padding(6)
-                Text(short).font(.system(size: 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 14)
+                // The number in the ring when the person asked for numbers, a few letters otherwise.
+                Text(mark?.value ?? short).font(.system(size: 12, weight: .bold)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 14)
             }
             .privacySensitive()
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
+                Text(mark?.number.map { "\(name) · \($0)" } ?? name)
+                    .font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                 Text(sentence).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6).widgetAccentable()
                 MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, weight: 4).frame(height: 12)
             }
@@ -290,7 +304,16 @@ struct MeasureWidgetView: View {
                     StateMark(side: mark?.side).fill(color).frame(width: 8, height: 8)
                 }
                 Spacer(minLength: 4)
-                Text(sentence).font(.system(size: 19, design: .serif)).foregroundStyle(Theme.label).lineLimit(2).minimumScaleFactor(0.6)
+                if let value = mark?.value {
+                    // Numbers on: the number in front, its word under it.
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        WidgetNumber(text: value, size: 36)
+                        Text(mark?.unit ?? "").font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(1)
+                    }
+                    Text(sentence).font(.system(size: 13)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
+                } else {
+                    Text(sentence).font(.system(size: 19, design: .serif)).foregroundStyle(Theme.label).lineLimit(2).minimumScaleFactor(0.6)
+                }
                 MarkLine(from: mark?.from, to: mark?.to, dot: mark?.dot, color: color, weight: 6).frame(height: 18).padding(.top, 10)
             }
             .padding(14)

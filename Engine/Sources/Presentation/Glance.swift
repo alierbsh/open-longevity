@@ -1,8 +1,9 @@
 import Engine
 
 /// What widgets and the watch read: words, positions and the few scores the design's widgets show (last
-/// night's sleep, the 7-day load, Body Age). No samples and no vital values (research/10, decision 11).
-/// Small enough to write after every update, readable while the phone is locked.
+/// night's sleep, the 7-day load, Body Age). No samples, and no vital values unless the person asked for numbers
+/// on widgets in Settings (research/10, decision 11, as changed on 12 December 2026): the file can be read while
+/// the phone is locked, so that choice is theirs and starts off. Small enough to write after every update.
 public struct Glance: Sendable, Codable, Equatable {
     public let day: Int
     /// Wall-clock time of the update.
@@ -35,14 +36,28 @@ public struct Glance: Sendable, Codable, Equatable {
     public var healthAgeHigh: Double?
     public var age: Int?
 
-    /// A row without its number: where the night sits on its line, and on which side of the usual range. The glance
-    /// can be read while the phone is locked, so it carries places and words, never the measurements themselves.
+    /// A row: where the night sits on its line, and on which side of the usual range. The glance can be read while
+    /// the phone is locked, so a row carries its place and nothing measured, unless the person asked for numbers
+    /// on widgets: then also the value as Today writes it and the ends of its usual range.
     public struct Mark: Sendable, Codable, Equatable {
         public let kind: Trail.Measure.Kind
         public let side: Int?
         public let dot: Double?
         public let from: Double?
         public let to: Double?
+        /// "59" and "ms", "−0,1" and "°C", "7:48" and "sa"; nil without the person's choice or a measurement.
+        public var value: String? = nil
+        public var unit: String? = nil
+        /// The ends of the usual range as written: "44" and "56".
+        public var low: String? = nil
+        public var high: String? = nil
+
+        /// "59 ms", "7:48 sa", "247": the value with its unit.
+        public var number: String? {
+            guard let value else { return nil }
+            guard let unit, !unit.isEmpty else { return value }
+            return value + " " + unit
+        }
     }
 
     /// Today's six rows as marks: HRV, sleeping heart rate, breathing, wrist temperature, sleep, load.
@@ -51,6 +66,22 @@ public struct Glance: Sendable, Codable, Equatable {
     public var trail: [Double?]? = nil
 
     public func mark(_ kind: Trail.Measure.Kind) -> Mark? { marks?.first { $0.kind == kind } }
+
+    /// The same glance with each row's number, taken from the night's rows as Today writes them (in the language
+    /// the app shows): what the widgets and the watch read once the person turned numbers on in Settings.
+    public func numbered(_ rows: [Trail.Measure]) -> Glance {
+        var copy = self
+        copy.marks = marks?.map { mark in
+            guard let row = rows.first(where: { $0.kind == mark.kind }) else { return mark }
+            var numbered = mark
+            numbered.value = row.value
+            numbered.unit = row.value == nil ? nil : row.unit
+            numbered.low = row.low
+            numbered.high = row.high
+            return numbered
+        }
+        return copy
+    }
 
     /// "Her zamanki gibisin": the hero's headline, for the widgets.
     public func headline(_ lang: Language) -> String { Trail.headline(recovery, level: recoveryLevel, past: false, lang) }

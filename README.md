@@ -89,7 +89,7 @@ Tap a row and it grows into its page. Every chart can be read by touch: hold it 
 - The day ledger it keeps is stored on the phone with complete file protection, like Health itself: unreadable while the phone is locked. So is every other file the app makes, the app switcher's pictures of its screens among them.
 - Its files stay out of iCloud and computer backups; after a restore it reads Health again.
 - There is **no network code** in the app: no account, no analytics, no server.
-- The widgets show a small summary the app writes after each update. It holds the overnight measures only as places on a line and words, never as numbers. Only the Steps widget reads Health itself, on the phone, and only while the phone is unlocked. On the Lock Screen their values are marked private.
+- The widgets show a small summary the app writes after each update. It holds the overnight measures as places on a line and words. Their numbers go into it only if you turn on **Numbers on widgets** in Settings (off to begin with), because a widget on the Lock Screen can be read without unlocking the phone. Only the Steps widget reads Health itself, on the phone, and only while the phone is unlocked. On the Lock Screen their values are marked private.
 - What other apps write to Health is checked where it comes in: values that cannot be a measurement (not finite, outside wide physiological bounds, spans that run backwards or for days) are dropped before they reach a baseline, the saved ledger or a screen.
 
 Found a way around any of this? [SECURITY.md](SECURITY.md) says how to report it privately.

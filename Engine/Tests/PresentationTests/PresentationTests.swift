@@ -339,6 +339,44 @@ final class TrailTests: XCTestCase {
         }
     }
 
+    /// With the person's choice the summary also carries each row's number as Today writes it; without it, none.
+    func testTheGlanceCarriesNumbersOnlyWhenAsked() throws {
+        let person = SyntheticHealth(days: 60, seed: 2)
+        let p = Pipeline(person.raw, age: 30, female: false)
+        let plain = Glance(p.snapshot(on: 59, direction: false), age: 30, lang: .tr)
+        let night = try XCTUnwrap(Trail(p, firstDay: person.raw.firstDay, day: 59, .tr).nights.last)
+        XCTAssertNil(plain.mark(.hrv)?.number)
+        let numbered = plain.numbered(night.measures)
+        let marks = try XCTUnwrap(numbered.marks)
+        XCTAssertEqual(marks.map(\.kind), plain.marks?.map(\.kind))
+        for (mark, row) in zip(marks, night.measures) {
+            XCTAssertEqual(mark.value, row.value)
+            XCTAssertEqual(mark.low, row.low)
+            XCTAssertEqual(mark.high, row.high)
+            // The place stays what it was.
+            XCTAssertEqual(mark.dot, row.dot)
+            XCTAssertEqual(mark.side, row.side)
+            if let value = row.value {
+                XCTAssertEqual(mark.number, row.unit.isEmpty ? value : "\(value) \(row.unit)")
+            } else {
+                XCTAssertNil(mark.number)
+            }
+        }
+        // Something was measured that night, so there are numbers to show: "59 ms", "7:48 sa".
+        XCTAssertEqual(numbered.mark(.hrv)?.unit, "ms")
+        XCTAssertEqual(numbered.mark(.sleep)?.number?.hasSuffix(" sa"), true)
+        XCTAssertEqual(numbered.mark(.load)?.number, numbered.mark(.load)?.value)
+        // Nothing else in the glance changes, and the numbers survive the file.
+        var stripped = numbered
+        stripped.marks = plain.marks
+        XCTAssertEqual(stripped, plain)
+        XCTAssertEqual(try JSONDecoder().decode(Glance.self, from: JSONEncoder().encode(numbered)), numbered)
+        // The switch's words.
+        XCTAssertEqual(SettingsPage.Texts(.tr).widgetNumbers, "Widget’larda sayılar")
+        XCTAssertEqual(SettingsPage.Texts(.en).widgetNumbers, "Numbers on widgets")
+        XCTAssertTrue(SettingsPage.Texts(.en).widgetNumbersNote.contains("Lock Screen"))
+    }
+
     func testHowBodyAgeStands() {
         XCTAssertEqual(HealthspanPage.stand(27.4, age: 30, .tr), "Yaşından genç duruyorsun")
         XCTAssertEqual(HealthspanPage.stand(29.4, age: 30, .tr), "Yaşından biraz genç duruyorsun")

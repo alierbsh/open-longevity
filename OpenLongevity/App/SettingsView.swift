@@ -76,6 +76,16 @@ struct SettingsView: View {
                         }
                         .tint(Theme.accent)
                         .padding(.vertical, 8)
+                        // The widgets' summary can be read while the phone is locked: numbers in it are the person's choice.
+                        Toggle(isOn: $model.widgetNumbers) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(t.widgetNumbers).scaledFont(16).foregroundStyle(Theme.label)
+                                Text(t.widgetNumbersNote).scaledFont(13).foregroundStyle(Theme.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .tint(Theme.accent)
+                        .padding(.vertical, 8)
                         SettingsRow(title: t.language, value: t.languageValue, systemImage: nil) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }

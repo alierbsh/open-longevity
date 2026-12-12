@@ -90,6 +90,13 @@ final class SyncTests: XCTestCase {
                 XCTFail("no axis")
             }
             XCTAssertNotNil(board.glance.sleepOnset)
+            // Numbers on widgets are the person's choice: without it the summary is the board's own, with places
+            // only; with it each row carries the number Today writes.
+            XCTAssertEqual(board.glance(numbers: false), board.glance)
+            XCTAssertEqual(board.glance.marks?.compactMap(\.value), [])
+            let rows = try XCTUnwrap(board.trail?.nights.last?.measures)
+            XCTAssertEqual(board.glance(numbers: true).marks?.map(\.value), rows.map(\.value))
+            XCTAssertEqual(board.glance(numbers: true).marks?.map(\.dot), board.glance.marks?.map(\.dot))
             // Healthspan's direction chart: a reading a week, oldest first, with its months.
             let trend = try XCTUnwrap(board.healthspan.trend)
             XCTAssertGreaterThan(trend.count, 5)

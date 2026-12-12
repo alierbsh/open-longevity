@@ -22,6 +22,9 @@ public struct SettingsPage: Sendable, Codable {
         public let language: String
         public let languageValue: String
         public let profileNote: String
+        /// The switch for numbers on widgets and what turning it on means.
+        public let widgetNumbers: String
+        public let widgetNumbersNote: String
         public let aboutTitle: String
         public let permissions: String
         public let introduction: String
@@ -48,6 +51,9 @@ public struct SettingsPage: Sendable, Codable {
             languageValue = tr ? "Türkçe" : "English"
             profileNote = tr ? "Yaş ve cinsiyet Sağlık’tan okunur; yoksa 30 ve erkek varsayılır. Yalnız Uzun vade’de, VO₂ max’ın beklenen değeri için kullanılır. Dil telefonun dilini izler."
                              : "Age and sex are read from Health; without them 30 and male are assumed. They are used only in Healthspan, for the expected VO₂ max. The language follows the phone's."
+            widgetNumbers = tr ? "Widget’larda sayılar" : "Numbers on widgets"
+            widgetNumbersNote = tr ? "HRV, uyku nabzı, solunum ve bilek sıcaklığı widget’larda ve saatte sayıyla da görünür. Kilit ekranındaki widget telefon açılmadan okunabilir."
+                                   : "HRV, sleeping heart rate, breathing and wrist temperature also show as numbers on widgets and the watch. A Lock Screen widget can be read without unlocking the phone."
             aboutTitle = tr ? "Veri ve hakkında" : "Data and about"
             permissions = tr ? "Sağlık’ta izinleri aç" : "Open permissions in Health"
             introduction = tr ? "İlk açılışı yeniden göster" : "Show the introduction again"
