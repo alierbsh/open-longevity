@@ -29,6 +29,27 @@ struct WidgetGallery: View {
                 }
             }
             .preferredColorScheme(.dark)
+            .onAppear { Self.buildConfigurations() }
+    }
+
+    /// Every widget's configuration, built the way the extension builds them when it starts. The page draws the
+    /// widgets' views and never ran this part, and a configuration WidgetKit refuses stops the whole extension: on
+    /// the phone every widget then stayed a grey placeholder (12 to 14 December 2026, a description written as a
+    /// literal with a value in it). Built when the page opens, so the run that opens it stops here instead.
+    static func buildConfigurations() {
+        _ = TodayWidget().body
+        _ = StepsWidget().body
+        _ = StepsSleepWidget().body
+        _ = SleepWidget().body
+        _ = LoadWidget().body
+        _ = HealthspanWidget().body
+        _ = HorizonWidget().body
+        _ = NightRowsWidget().body
+        _ = SleepLoadRowsWidget().body
+        _ = HRVWidget().body
+        _ = SleepHRWidget().body
+        _ = RespirationWidget().body
+        _ = WristTempWidget().body
     }
 
     func page(_ entry: GlanceEntry, _ steps: StepsEntry) -> some View {

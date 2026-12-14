@@ -1,7 +1,8 @@
 name: App
 
 # Builds the iPhone app with its widget, and the watch app with its complications, on a Mac runner (no
-# signing): the engine's tests run on Linux, this checks that the Apple-framework layer still compiles.
+# signing): the engine's tests run on Linux, this checks that the Apple-framework layer still compiles. Then starts
+# the app in a simulator on its page of widgets, to see that the app and its widget extension stay up.
 on:
   push:
     paths: ["OpenLongevity/**", "Engine/Sources/**", "Engine/Package.swift", ".github/workflows/app.yml"]
@@ -12,6 +13,9 @@ on:
       runner:
         description: Mac runner image (one with Xcode 26)
         default: macos-26
+      break_widgets:
+        description: "To see the last step catch it: first writes the description WidgetKit refuses back into the measure widgets (true or false)"
+        default: "false"
 
 # The token can only read: nothing here writes to the repository. Actions are pinned to a commit.
 permissions:
@@ -40,15 +44,79 @@ jobs:
         run: |
           printf 'DEVELOPMENT_TEAM =\n' > Local.xcconfig
           xcodegen generate
+      # The check's own check: the fault of 14 December 2026 put back, to see the last step fail on it.
+      - name: Break the widgets on purpose
+        if: ${{ inputs.break_widgets == 'true' }}
+        working-directory: OpenLongevity
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path("Widget/RangeWidgets.swift")
+          s = p.read_text()
+          good = "    .description(about)\n"
+          assert s.count(good) == 1
+          p.write_text(s.replace(good, '    .description(lang == .tr ? "\\(name): a" : "\\(name): b")\n'))
+          PY
+          grep -n 'description(lang' Widget/RangeWidgets.swift
       - name: Build
         working-directory: OpenLongevity
         run: |
           set -o pipefail
           xcodebuild -project OpenLongevity.xcodeproj -scheme OpenLongevity -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Build the watch app
         working-directory: OpenLongevity
         run: |
           set -o pipefail
           xcodebuild -project OpenLongevity.xcodeproj -scheme OpenLongevityWatch -configuration Debug \
             -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build
+      # Compiling does not show a widget configuration that WidgetKit refuses: the extension then stops as it
+      # starts, and on the phone every widget stays a grey placeholder (12 to 14 December 2026). The app's page of
+      # widgets builds every widget's configuration when it opens (debug builds), and installing the app lets the
+      # system start the extension itself; either one stopping leaves a crash report, and this step fails on it.
+      - name: Start the app and its widgets in a simulator
+        working-directory: OpenLongevity
+        run: |
+          set -x
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = [d for runtime, ds in json.load(sys.stdin)["devices"].items() if "iOS" in runtime for d in ds]
+          for name in ("iPhone 17 Pro", "iPhone 16 Pro", "iPhone 17", "iPhone 16"):
+              found = [d for d in devices if d["name"] == name]
+              if found:
+                  print(found[-1]["udid"]); break
+          ')
+          test -n "$UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          REPORTS="$HOME/Library/Logs/DiagnosticReports"
+          mkdir -p "$REPORTS" reports
+          ls "$REPORTS" | sort > before.txt
+          ID=io.github.alierbsh.openlongevity
+          xcrun simctl install "$UDID" DerivedData/Build/Products/Debug-iphonesimulator/OpenLongevity.app
+          xcrun simctl launch "$UDID" $ID -OLScreen widgets -AppleLanguages "(en)"
+          # The sample person is worked out before the page opens; crash reports take a while to be written.
+          sleep 90
+          set +x
+          echo "--- log lines of the widget extension (it was started if there are any):"
+          xcrun simctl spawn "$UDID" log show --last 4m --style compact --predicate 'process == "OpenLongevityWidget"' | tail -12 || true
+          echo "--- crash reports written during this step:"
+          ls "$REPORTS" | sort > after.txt
+          comm -13 before.txt after.txt | tee new.txt
+          failed=0
+          for f in $(grep '^OpenLongevity' new.txt || true); do
+            echo "::error::$f: the app or its widget extension stopped"
+            cp "$REPORTS/$f" reports/ || true
+            failed=1
+          done
+          if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "UIKitApplication:$ID\["; then
+            echo "::error::The app is no longer running on its page of widgets"
+            failed=1
+          fi
+          exit $failed
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: crash-reports
+          path: OpenLongevity/reports
+          if-no-files-found: ignore
