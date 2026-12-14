@@ -22,11 +22,15 @@ struct HorizonComplication: Widget {
 
 private func measureComplication(_ kind: Trail.Measure.Kind, id: String) -> some WidgetConfiguration {
     let lang = widgetLanguage(nil), name = Trail.name(kind, lang)
+    // A String, not a literal in the call: as a literal it is a localization key to WidgetKit, and one with a value
+    // written into it stops the extension as it starts (see the phone's measureWidget).
+    let about: String = lang == .tr ? "\(name): dün gece alışılmış aralığının neresindeydi."
+                                    : "\(name): where last night sat against your usual range."
     return StaticConfiguration(kind: id, provider: GlanceProvider()) { entry in
         MeasureComplicationView(entry: entry, kind: kind)
     }
     .configurationDisplayName(name)
-    .description(lang == .tr ? "\(name): dün gece alışılmış aralığının neresindeydi." : "\(name): where last night sat against your usual range.")
+    .description(about)
     .supportedFamilies([.accessoryCircular, .accessoryCorner, .accessoryRectangular, .accessoryInline])
 }
 

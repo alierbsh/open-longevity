@@ -65,11 +65,16 @@ struct SleepLoadRowsWidget: Widget {
 /// One measure's widget: its place on its line and its word, at home and on the lock screen.
 private func measureWidget(_ kind: Trail.Measure.Kind, id: String) -> some WidgetConfiguration {
     let lang = widgetLanguage(nil), name = Trail.name(kind, lang)
+    // A String, not a literal in the call: WidgetKit takes a literal there for a localization key, and a key with a
+    // value written into it ("\(name): …") stops the extension as it starts. Every widget of the app then stays a grey
+    // placeholder (the phone, 12 to 14 December 2026).
+    let about: String = lang == .tr ? "\(name): dün gece alışılmış aralığının neresindeydi."
+                                    : "\(name): where last night sat against your usual range."
     return StaticConfiguration(kind: id, provider: GlanceProvider()) { entry in
         MeasureWidgetView(entry: entry, kind: kind)
     }
     .configurationDisplayName(name)
-    .description(lang == .tr ? "\(name): dün gece alışılmış aralığının neresindeydi." : "\(name): where last night sat against your usual range.")
+    .description(about)
     .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     .contentMarginsDisabled()
 }
