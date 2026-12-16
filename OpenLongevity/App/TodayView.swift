@@ -11,6 +11,17 @@ struct TodayView: View {
     /// The night under the lens, in days before the newest (0: last night).
     @State private var ago = 0
 
+    /// The block under the hero: last night's, when it sat outside its range.
+    var shownMeaning: Trail.Meaning? {
+        #if DEBUG
+        // The Screenshots workflow (`-OLScreen meaning`): the block as it reads after three nights under the range.
+        if ScreenshotMode.screen == "meaning" {
+            return Trail.meaning(level: -1, window: [Int](repeating: 0, count: 23) + [-1, 0, -1, -1, -1], streak: 3, model.lang)
+        }
+        #endif
+        return ago == 0 && model.shownDay == nil ? model.board?.trail?.meaning : nil
+    }
+
     var body: some View {
         let t = model.shownToday
         let trail = model.board?.trail
@@ -27,7 +38,7 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     RecoveryNotes(card: t.recovery)
                     // What a night outside its range can mean: for last night only, not for a night looked back at.
-                    if ago == 0, model.shownDay == nil, let meaning = trail?.meaning { MeaningNote(meaning: meaning) }
+                    if let meaning = shownMeaning { MeaningNote(meaning: meaning) }
                     if let night, let trail {
                         SectionTitle(title: trail.nightTitle, note: trail.nightNote)
                         ZoomLink(kind: .recovery) {

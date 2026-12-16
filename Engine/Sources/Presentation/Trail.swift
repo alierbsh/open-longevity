@@ -131,7 +131,7 @@ public struct Trail: Sendable, Codable, Equatable {
 
     /// `window`: the levels of the last nights that have a word, this one included; `streak`: nights in a row under
     /// the range, ending on this one.
-    static func meaning(level: Int, window: [Int], streak: Int, _ lang: Language) -> Meaning? {
+    public static func meaning(level: Int, window: [Int], streak: Int, _ lang: Language) -> Meaning? {
         guard level != 0 else { return nil }
         let tr = lang == .tr, below = level < 0
         var lines: [String] = []
