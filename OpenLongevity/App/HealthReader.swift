@@ -173,6 +173,13 @@ final class HealthReader: @unchecked Sendable {
 
     // MARK: heart rate, point by point
 
+    /// The heart rate between two moments of the engine's clock: one workout's, for its page.
+    func heartRate(from: Int, to: Int) async throws -> [RawData.HeartRate] {
+        let zone = TimeZone.current
+        let predicate = HKQuery.predicateForSamples(withStart: LocalTime.date(from, in: zone), end: LocalTime.date(to, in: zone), options: [])
+        return try await heartRates(predicate: predicate, zone: zone)
+    }
+
     /// Every heart-rate value in the range (5 seconds apart inside workouts). Only the samples Health marked as
     /// taken while still carry a motion flag (1), found with a second, small query; the rest get 0. Asking the
     /// series query for each value's sample instead is what made the first version slow.

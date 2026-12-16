@@ -129,6 +129,19 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// A workout's heart rate, reading by reading: the sample person's, or Health's for that workout alone.
+    func heartRate(of w: RawData.WorkoutRecord) async -> [RawData.HeartRate] {
+        switch source {
+        case .demo:
+            guard let raw = demoRaw else { return [] }
+            return await Task.detached(priority: .userInitiated) { raw.heartRate.filter { $0.time >= w.start && $0.time <= w.end } }.value
+        case .health:
+            guard UIApplication.shared.isProtectedDataAvailable else { return [] }
+            let reader = reader
+            return (try? await reader.heartRate(from: w.start, to: w.end)) ?? []
+        }
+    }
+
     /// A new update: earlier days are built from it, the day on screen again.
     private func setHistory(_ h: History?) {
         history = h
@@ -239,6 +252,10 @@ final class AppModel: ObservableObject {
         }.value
         profile = Profile(age: 30, female: false)
         demoRaw = raw
+        // The README's pictures: a sample lifting log on the sample person's strength workouts. Never saved.
+        if ScreenshotMode.on {
+            LiftStore.shared.show(sample: LiftLog.sample(workouts: raw.workouts, days: tr ? ["İtiş", "Çekiş", "Bacak"] : ["Push", "Pull", "Legs"]))
+        }
         self.board = board
         setHistory(history)
     }

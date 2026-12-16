@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The README's pictures, taken on a simulator (the Screenshots workflow): `-OLScreen today` opens the app on sample
 /// data, without the first-run pages, on that screen: today, recovery, sleep, load, daytime, vitals, trends,
-/// healthspan, calm (Today in the calm view), settings, or widgets (every widget drawn on one page). Only the launch argument
+/// healthspan, calm (Today in the calm view), settings, widgets (every widget drawn on one page), or the Training
+/// tab's: training, trainlog (a day being written), lift, workout. Only the launch argument
 /// turns it on; nothing is saved. Debug builds only: the workflow builds one, and a release build (the phone's, the
 /// App Store's) has no way into it.
 enum ScreenshotMode {
@@ -24,11 +25,12 @@ enum ScreenshotMode {
     /// only a few times a second, and slowed this many times those are frames enough for smooth movement.
     static let slow: Double = demo ? 5 : 1
 
-    /// The tab the screen is on: 0 Today, 1 Trends, 2 Healthspan.
+    /// The tab the screen is on: 0 Today, 1 Training, 2 Trends, 3 Healthspan.
     static var tab: Int {
         switch screen {
-        case "trends": return 1
-        case "healthspan": return 2
+        case "training", "trainlog", "lift", "workout": return 1
+        case "trends": return 2
+        case "healthspan": return 3
         default: return 0
         }
     }

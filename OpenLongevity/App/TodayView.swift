@@ -26,6 +26,8 @@ struct TodayView: View {
             if let t {
                 VStack(alignment: .leading, spacing: 0) {
                     RecoveryNotes(card: t.recovery)
+                    // What a night outside its range can mean: for last night only, not for a night looked back at.
+                    if ago == 0, model.shownDay == nil, let meaning = trail?.meaning { MeaningNote(meaning: meaning) }
                     if let night, let trail {
                         SectionTitle(title: trail.nightTitle, note: trail.nightNote)
                         ZoomLink(kind: .recovery) {
@@ -229,6 +231,23 @@ struct RecoveryNotes: View {
             }
             .padding(.top, 14)
         }
+    }
+}
+
+/// Under the hero on a night outside its usual range: what that can come from, how often it happens, when it counts.
+struct MeaningNote: View {
+    let meaning: Trail.Meaning
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(meaning.title).scaledFont(13, .semibold).foregroundStyle(Theme.secondary)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(meaning.lines, id: \.self) { line in
+                Text(line).scaledFont(15).lineSpacing(2).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.top, 18)
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -18,4 +18,4 @@ Only the latest commit on `main` is supported. The probe app (`Probe/`) is a dev
 
 ## How the app protects your data
 
-The README's [Private by design](README.md#private-by-design) section lists it: files that are unreadable while the phone is locked and kept out of backups, no network code, a check on everything other apps write to Health, and private values on the Lock Screen.
+The README's [Private by design](README.md#private-by-design) section lists it: files that are unreadable while the phone is locked and, the lifting log you type yourself aside, kept out of backups, no network code, a check on everything other apps write to Health, and private values on the Lock Screen.

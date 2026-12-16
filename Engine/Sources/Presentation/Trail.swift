@@ -58,8 +58,19 @@ public struct Trail: Sendable, Codable, Equatable {
         public let measures: [Measure]
     }
 
+    /// Under the hero, for last night when it sat outside the usual range: what that can come from, how often it
+    /// happens to this person, and when it is worth attention. A separate block: the morning's sentence says what
+    /// was measured, this says how to read it.
+    public struct Meaning: Sendable, Codable, Equatable {
+        public let title: String
+        public let lines: [String]
+    }
+
     /// Nights on the trail.
     public static let count = 14
+    /// The nights "how often" counts over, and the fewest of them with a word before it is said.
+    public static let meaningNights = 28
+    public static let meaningFewest = 14
 
     /// Oldest first; the last is the newest day.
     public let nights: [Night]
@@ -71,6 +82,8 @@ public struct Trail: Sendable, Codable, Equatable {
     public let nightNote: String
     public let restTitle: String
     public let restNote: String
+    /// Nil on a usual night, without a word for the night, and on a board saved before it.
+    public var meaning: Meaning? = nil
 
     public init(_ p: Pipeline, firstDay: Int, day: Int, _ lang: Language) {
         let tr = lang == .tr
@@ -97,6 +110,61 @@ public struct Trail: Sendable, Codable, Equatable {
                        : "Each line is against your own last 28 nights. The thick part is your usual range."
         restTitle = tr ? "Uyku ve yük" : "Sleep and load"
         restNote = tr ? "Uyku kendi tipik sürene, yük alışılmış haftana göre." : "Sleep against your typical night, load against your usual week."
+        meaning = Self.meaning(p, day: day, lang)
+    }
+
+    /// The levels of the nights that have a word, over the days ending `d`.
+    static func levels(_ p: Pipeline, ending d: Int, nights: Int) -> [Int] {
+        (max(0, d - nights + 1)...d).compactMap { k in
+            guard p.recovery.indices.contains(k) else { return nil }
+            let r = p.recovery[k]
+            return r.status == .partial || r.status == .full ? r.level : nil
+        }
+    }
+
+    static func meaning(_ p: Pipeline, day d: Int, _ lang: Language) -> Meaning? {
+        guard p.recovery.indices.contains(d) else { return nil }
+        let r = p.recovery[d]
+        guard r.status == .partial || r.status == .full, let level = r.level, level != 0 else { return nil }
+        return meaning(level: level, window: levels(p, ending: d, nights: meaningNights), streak: TrainingPage.streak(p, day: d), lang)
+    }
+
+    /// `window`: the levels of the last nights that have a word, this one included; `streak`: nights in a row under
+    /// the range, ending on this one.
+    static func meaning(level: Int, window: [Int], streak: Int, _ lang: Language) -> Meaning? {
+        guard level != 0 else { return nil }
+        let tr = lang == .tr, below = level < 0
+        var lines: [String] = []
+        if below {
+            let much = level <= -2
+            lines.append(tr ? "Gece ölçülerin, vücudunun dün gece alışılmıştan \(much ? "belirgin biçimde" : "biraz") daha çok zorlanmış olabileceğini söylüyor. Sert bir antrenman, kısa ya da geç uyku, alkol, geç yemek ya da stres bunu yapabilir; hangisi olduğunu ölçüler söylemez."
+                            : "Last night's measures say your body may have worked \(much ? "clearly" : "a little") harder than it usually does. A hard session, short or late sleep, alcohol, a late meal or stress can do that; the measures can't say which.")
+        } else {
+            lines.append(tr ? "Gece ölçülerin alışılmış aralığının iyi tarafında: vücudun dün gece alışılmıştan daha rahat çalışmış görünüyor. Dinlenmiş bir geceyle uyumlu; tek gecelik fark yine de küçük bir işaret."
+                            : "Last night's measures sit on the good side of your usual range: your body seems to have had an easier night than usual. That fits a rested night; one night's difference is still a small sign.")
+        }
+        if window.count >= meaningFewest {
+            let same = window.filter { below ? $0 <= -1 : $0 >= 1 }.count
+            if same <= 1 {
+                lines.append(tr ? "Son \(window.count) gecede böyle olan tek gece bu." : "It is the only night like it in your last \(window.count).")
+            } else {
+                lines.append(tr ? "Son \(window.count) gecenin \(Format.trPossessive(same)) böyleydi." : "\(same) of your last \(window.count) nights were like this.")
+            }
+        }
+        if below {
+            switch streak {
+            case ...1:
+                lines.append(tr ? "Tek gece çoğu zaman bir şey değiştirmez; üst üste birkaç gece sürerse dikkate değer."
+                                : "One night rarely changes anything; a few in a row are worth a look.")
+            case 2:
+                lines.append(tr ? "İki gecedir böyle; bir gece daha sürerse dikkate değer." : "Two nights like this; one more and it is worth a look.")
+            default:
+                let n = Words.count(streak, lang)
+                lines.append(tr ? "\(n.prefix(1).uppercased() + n.dropFirst()) gecedir üst üste böyle. Birkaç gece sürmesi tek geceden daha anlamlı; uykuna ve haftanın yüküne bakmaya değer."
+                                : "\(n.prefix(1).uppercased() + n.dropFirst()) nights in a row now. A run of nights means more than one; your sleep and your week's load are worth a look.")
+            }
+        }
+        return Meaning(title: tr ? "Bu ne demek" : "What it means", lines: lines)
     }
 
     /// The night in a few words: as it is this morning, as it was on an earlier day.

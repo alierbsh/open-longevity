@@ -38,6 +38,7 @@ Today opens on that band as a strip of light with your last 14 nights drawn acro
 | **Night vitals** | Six overnight vitals | A flag when at least two leave their range in their bad direction (on screen only, never a notification) |
 | **Healthspan** | **Body Age**: your age moved by the years your habits are worth, from steps, activity, strength, sleep length and regularity, resting heart rate and VO₂ max, with its range and the changes worth the most years | Published dose–response curves and someone meeting the guidelines |
 | **Trends** | Each metric over 30 days to a year, what changed in the last four weeks, and what is seen together with your habits | Your own history; associations, never causes |
+| **Training** | The workouts in Health with their load, heart rate and minutes in each zone; and the lifts you write down yourself: one weight for a lift, the reps set by set | Load against your usual week; a lift's reps against its own rep range, the weight going up a step when every set is at the top |
 
 ## Behind every row
 
@@ -87,7 +88,7 @@ Tap a row and it grows into its page. Every chart can be read by touch: hold it 
 
 - Open Longevity **only reads** Apple Health; it never writes to it.
 - The day ledger it keeps is stored on the phone with complete file protection, like Health itself: unreadable while the phone is locked. So is every other file the app makes, the app switcher's pictures of its screens among them.
-- Its files stay out of iCloud and computer backups; after a restore it reads Health again.
+- What it works out from Health stays out of iCloud and computer backups; after a restore it reads Health again. The one file that does go into your phone's backup is the lifting log: it is what you typed yourself, and nothing could bring it back.
 - There is **no network code** in the app: no account, no analytics, no server.
 - The widgets show a small summary the app writes after each update. It holds the overnight measures as places on a line and words. Their numbers go into it only if you turn on **Numbers on widgets** in Settings (off to begin with), because a widget on the Lock Screen can be read without unlocking the phone. Only the two widgets that show steps read Health themselves, on the phone, and only while the phone is unlocked. On the Lock Screen their values are marked private.
 - What other apps write to Health is checked where it comes in: values that cannot be a measurement (not finite, outside wide physiological bounds, spans that run backwards or for days) are dropped before they reach a baseline, the saved ledger or a screen.

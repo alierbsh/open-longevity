@@ -288,3 +288,40 @@ struct Generator {
         return items[items.count - 1]
     }
 }
+
+extension LiftLog {
+    /// A sample person's lifting log, for the sample screens and tests: three days in rotation on the strength
+    /// workouts of the last weeks, every lift climbing through its range and going up a step at the top.
+    /// `days`: what the three days are called ("Push", "Pull", "Legs").
+    public static func sample(workouts: [RawData.WorkoutRecord], days: [String] = ["Push", "Pull", "Legs"], weeks: Int = 10) -> LiftLog {
+        var log = LiftLog()
+        let plan: [[(name: String, low: Int, high: Int, start: Double, step: Double)]] = [
+            [("Bench press", 5, 8, 57.5, 2.5), ("Overhead press", 5, 8, 32.5, 2.5)],
+            [("Lat pulldown", 8, 12, 55, 5), ("Seated row", 8, 12, 50, 5)],
+            [("Squat", 6, 10, 80, 5), ("Leg curl", 10, 15, 35, 2.5)]]
+        let lifts = plan.map { day in day.map { log.lift(named: $0.name, low: $0.low, high: $0.high, sets: 3, step: $0.step) } }
+        var weight = plan.map { $0.map(\.start) }
+        var reps = plan.map { $0.map { [Int](repeating: $0.low, count: 3) } }
+        let strength = workouts.filter { $0.activity.hasSuffix("StrengthTraining") }.sorted { $0.start < $1.start }
+        guard let newest = strength.last else { return log }
+        let recent = strength.filter { $0.start > newest.start - weeks * 7 * 86_400 }
+        for (k, w) in recent.enumerated() {
+            let d = k % plan.count
+            var entries: [Entry] = []
+            for i in plan[d].indices {
+                let lift = lifts[d][i]
+                entries.append(Entry(lift: lift.id, weight: weight[d][i], reps: reps[d][i]))
+                if reps[d][i].allSatisfy({ $0 >= lift.high }) {
+                    weight[d][i] += lift.step
+                    reps[d][i] = [Int](repeating: lift.low, count: 3)
+                } else if let low = reps[d][i].min(), let set = reps[d][i].firstIndex(of: low) {
+                    // A rep more on the first of the lowest sets, the way a range fills from the front.
+                    reps[d][i][set] += 1
+                }
+            }
+            log.save(Session(id: log.nextSessionID, time: w.start + min(40 * 60, max(w.end - w.start, 0)), name: days[d % days.count],
+                             entries: entries))
+        }
+        return log
+    }
+}

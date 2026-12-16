@@ -103,7 +103,7 @@ jobs:
             exit 0
           fi
           for lang in en tr; do
-            for screen in today recovery sleep load daytime vitals trends healthspan calm; do
+            for screen in today recovery sleep load daytime vitals trends healthspan calm training trainlog lift workout; do
               xcrun simctl launch --terminate-running-process "$UDID" $ID -OLScreen $screen -AppleLanguages "($lang)"
               # The sample person's 200 days are worked out at every launch.
               sleep 45

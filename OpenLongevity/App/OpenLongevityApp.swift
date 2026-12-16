@@ -23,6 +23,8 @@ struct OpenLongevityApp: App {
                 .task { await model.load() }
                 .onChange(of: phase) { _, now in
                     guard now == .active else { return }
+                    // The lifting log is unreadable while the phone is locked: read now if it was not yet.
+                    LiftStore.shared.load()
                     // The Steps widget reads Health itself; the app being open is a good moment for it.
                     WidgetCenter.shared.reloadTimelines(ofKind: "OpenLongevity.steps")
                     WidgetCenter.shared.reloadTimelines(ofKind: "OpenLongevity.stepsSleep")

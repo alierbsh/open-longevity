@@ -15,6 +15,8 @@ public struct Board: Sendable, Codable {
     public let settings: SettingsPage
     /// Today's hero: the last nights on the band of the usual range (nil on a board saved before it).
     public let trail: Trail?
+    /// The Training tab's part that comes from Health (nil on a board saved before it).
+    public let training: TrainingPage?
 
     /// `updatedAt` is the engine-clock time of the update; `shifts` the permutations behind Trends.
     /// `stages` and `night`: last night's sleep stages and heart rate, from the samples the last update read
@@ -42,6 +44,7 @@ public struct Board: Sendable, Codable {
                           stages: stages, night: night, updatedAt: updatedAt, samples: samples, lang)
         settings = SettingsPage(p, firstDay: firstDay, day: day, lang)
         trail = nights
+        training = TrainingPage(p, snapshot: s, trends: trends, workouts: workouts, firstDay: firstDay, day: day, lang)
     }
 
     /// What the widgets and the watch read. With `numbers` (the person's choice in Settings) each row also carries
