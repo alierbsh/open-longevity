@@ -14,6 +14,9 @@ struct LogView: View {
     @State private var open: Int?
     @State private var adding = false
     @State private var asking = false
+    @State private var leaving = false
+    /// The session as it was opened: leaving with something changed asks first.
+    @State private var opened: LogDraft?
     @FocusState private var naming: Bool
 
     var body: some View {
@@ -21,9 +24,11 @@ struct LogView: View {
         let shown = open ?? draft.items.first(where: { $0.active != nil })?.id ?? draft.items.first?.id
         VStack(spacing: 0) {
             HStack {
-                Button(LiftWords.cancel(lang)) { dismiss() }
-                    .scaledFont(16).foregroundStyle(Theme.soft)
-                    .frame(minHeight: 44)
+                Button(LiftWords.cancel(lang)) {
+                    if let opened, opened != draft, draft.hasReps { leaving = true } else { dismiss() }
+                }
+                .scaledFont(16).foregroundStyle(Theme.soft)
+                .frame(minHeight: 44)
                 Spacer()
                 if !draft.isNew {
                     Button { asking = true } label: {
@@ -128,6 +133,11 @@ struct LogView: View {
             }
             .environmentObject(model).environmentObject(lifts)
             .presentationDetents([.medium, .large])
+        }
+        .onAppear { if opened == nil { opened = draft } }
+        .confirmationDialog(LiftWords.leaveAsk(lang), isPresented: $leaving, titleVisibility: .visible) {
+            Button(LiftWords.leave(lang), role: .destructive) { dismiss() }
+            Button(LiftWords.stay(lang), role: .cancel) {}
         }
         .confirmationDialog(LiftWords.deleteAsk(lang), isPresented: $asking, titleVisibility: .visible) {
             Button(LiftWords.delete(lang), role: .destructive) {

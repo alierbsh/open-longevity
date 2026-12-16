@@ -9,6 +9,7 @@ struct TrainingFrame<Content: View>: View {
     let title: String
     let subtitle: String?
     @ViewBuilder let content: () -> Content
+    @State private var position = ScrollPosition(edge: .top)
 
     var body: some View {
         ScrollView {
@@ -27,6 +28,14 @@ struct TrainingFrame<Content: View>: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
+        }
+        .scrollPosition($position)
+        .task {
+            // The README's pictures of a page's lower part.
+            if let y = ScreenshotMode.scroll {
+                try? await Task.sleep(for: .seconds(4))
+                position.scrollTo(y: y)
+            }
         }
         .background(ScreenBackground())
         .navigationTitle("")
@@ -65,6 +74,7 @@ struct WorkoutPageView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var lifts: LiftStore
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.dismiss) private var dismiss
     let workout: String?
     let session: Int?
     @State private var curve: WorkoutCurve?
@@ -154,6 +164,10 @@ struct WorkoutPageView: View {
         .fullScreenCover(item: $draft) { d in
             LogView(draft: d).environmentObject(model).environmentObject(lifts)
         }
+        // A page opened for written lifts alone has nothing left to show once they are deleted.
+        .onChange(of: lifts.log.sessions.count) { _, _ in
+            if let session, !lifts.log.sessions.contains(where: { $0.id == session }) { dismiss() }
+        }
     }
 
     /// The session that belongs to this workout, or the one this page was opened for.
@@ -203,6 +217,8 @@ struct WorkoutCurveView: View {
 
 struct ZoneLine: View {
     let zone: WorkoutCurve.Zone
+    /// The harder the zone, the stronger its bar; the easiest is still plainly there.
+    static let strength = [0.38, 0.52, 0.68, 0.84, 1.0]
 
     var body: some View {
         HStack(spacing: 10) {
@@ -215,7 +231,7 @@ struct ZoneLine: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.track).frame(height: 2)
                     if zone.share > 0 {
-                        Capsule().fill(ZonesBar.colors[min(max(zone.id - 1, 0), 4)])
+                        Capsule().fill(Theme.mark.opacity(Self.strength[min(max(zone.id - 1, 0), 4)]))
                             .frame(width: max(min(max(zone.share, 0), 1) * Double(g.size.width), 4), height: 7)
                     }
                 }

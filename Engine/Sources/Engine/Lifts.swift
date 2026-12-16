@@ -272,14 +272,15 @@ public struct LogDraft: Sendable, Equatable, Identifiable {
     public var lastTime: Int?
     public var isNew: Bool
 
-    /// A new session of the day `name`, opening with the lifts of that day's last session.
+    /// A new session of the day `name`, opening with the lifts of that day's last session before `now` (a session
+    /// may be written afterwards for an earlier workout: what came later does not count for it).
     public init(new name: String, log: LiftLog, now: Int) {
         id = log.nextSessionID
         time = now
         self.name = name
         isNew = true
-        lastTime = log.lastSession(named: name)?.time
-        items = log.template(name).map { Self.item($0, log: log, before: nil, entry: nil) }
+        lastTime = log.lastSession(named: name, before: now)?.time
+        items = log.template(name, before: now).map { Self.item($0, log: log, before: now, entry: nil) }
     }
 
     /// A session already in the log, to change.
@@ -305,7 +306,7 @@ public struct LogDraft: Sendable, Equatable, Identifiable {
 
     public mutating func add(_ lift: LiftLog.Lift, log: LiftLog) {
         guard !items.contains(where: { $0.lift.id == lift.id }) else { return }
-        items.append(Self.item(lift, log: log, before: isNew ? nil : time, entry: nil))
+        items.append(Self.item(lift, log: log, before: time, entry: nil))
     }
 
     public mutating func remove(_ lift: Int) {

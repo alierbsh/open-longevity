@@ -68,6 +68,10 @@ public enum LiftWords {
     public static func deleteSession(_ lang: Language) -> String { lang == .tr ? "Bu kaydı sil" : "Delete this entry" }
     public static func deleteAsk(_ lang: Language) -> String { lang == .tr ? "Bu kayıt silinsin mi? Geri alınamaz." : "Delete this entry? It can't be undone." }
     public static func delete(_ lang: Language) -> String { lang == .tr ? "Sil" : "Delete" }
+    /// Leaving the log with something written.
+    public static func leaveAsk(_ lang: Language) -> String { lang == .tr ? "Yazdıkların kaydedilmeden çıkılsın mı?" : "Leave without saving what you wrote?" }
+    public static func leave(_ lang: Language) -> String { lang == .tr ? "Kaydetmeden çık" : "Leave without saving" }
+    public static func stay(_ lang: Language) -> String { lang == .tr ? "Yazmaya dön" : "Back to writing" }
     public static func edit(_ lang: Language) -> String { lang == .tr ? "Düzenle" : "Edit" }
     public static func lifts(_ lang: Language) -> String { lang == .tr ? "Ağırlıklar" : "Lifts" }
     public static func written(_ lang: Language) -> String { lang == .tr ? "Yazdıkların" : "What you wrote" }
@@ -333,7 +337,9 @@ public struct WorkoutCurve: Sendable, Equatable {
             let values = inside.filter { Double($0.time) >= t0 && Double($0.time) < t1 }.map(\.bpm).sorted()
             if !values.isEmpty { raw.append(((Double(b) + 0.5) / Double(Self.buckets), values[values.count / 2])) }
         }
-        let lo = (raw.map(\.bpm).min() ?? 0), hi = max(raw.map(\.bpm).max() ?? 1, lo + 1)
+        // The chart runs from the lowest reading to the highest, so its two labels are the workout's own; the
+        // curve's medians stay inside them.
+        let lo = inside.map(\.bpm).min() ?? 0, hi = max(inside.map(\.bpm).max() ?? 1, lo + 1)
         points = raw.map { [$0.x, ($0.bpm - lo) / (hi - lo)] }
         low = Format.number(lo, lang)
         high = Format.number(hi, lang)
